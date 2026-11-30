@@ -476,7 +476,7 @@ h1 { font-size: 1.55rem; line-height: 1.1; }
       <div class="grid xii-grid" id="hm-grid"></div>
     </section>
     <section class="block" aria-labelledby="h-hlp">
-      <h2 id="h-hlp">Senior 60+ partnerships of the round</h2>
+      <h2 id="h-hlp">Senior 75+ partnerships of the round</h2>
       <div class="summary" id="hp-summary">Loading the most recently played round…</div>
       <div class="grid xii-grid" id="hp-grid"></div>
     </section>
@@ -1002,7 +1002,7 @@ function hlOrder(a, b) {
   return a.rank - b.rank || String(a.grade).localeCompare(String(b.grade)) || b.runs - a.runs || (b.notOut - a.notOut) || a.name.localeCompare(b.name);
 }
 const HL_MIN_WKTS = 4;
-const HL_MIN_PARTNERSHIP = 60;
+const HL_MIN_PARTNERSHIP = 75;
 /* Bowling innings with at least minWkts wickets in one match performance; base carries the player and grade. */
 function hlHauls(m, base, minWkts) {
   const bowls = m.bowlingStatistics || [];
