@@ -1671,6 +1671,18 @@ async function buildScores(api, now, kind, opts) {
     delete t.club; delete t.display;
   }
   const failedTeams = failedIds.size;
+  /* PlayHQ's team fixture dates a two-day game by its first day only, so its second day (a week later) is invisible there: a
+     game that started last Saturday and finishes today would look finished a week ago and its team would show as on a bye.
+     The game's own summary says whether it is a two-day game, so read it for any junior game that started in the past week. */
+  if (kind === "junior") {
+    const recent = all.filter(e => e.first <= today && e.first >= addDays(today, -7) && e.last === e.first && e.row.id);
+    await mapLimit(recent, 6, async e => {
+      try {
+        const sc = await api.getScorecard(e.row.id);
+        if (sc && /twoday/i.test(sc.gameType || "")) e.last = addDays(e.first, 7);
+      } catch (x) { /* keep the fixture's own dates */ }
+    });
+  }
   const started = all.filter(e => e.first <= today);
   const future = all.filter(e => e.first > today);
   /* A two-day (or longer) game can still be running on a day its start date doesn't cover today's date range,
