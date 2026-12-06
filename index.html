@@ -1718,9 +1718,9 @@ async function buildScores(api, now, kind, opts) {
   const failedTeams = failedIds.size;
   /* PlayHQ's team fixture dates a two-day game by its first day only, so its second day (a week later) is invisible there: a
      game that started last Saturday and finishes today would look finished a week ago and its team would show as on a bye.
-     The game's own summary says whether it is a two-day game, so read it for any junior game that started in the past week. */
+     The game's own summary says whether it is a two-day game, so read it for any junior game that started in the past two weeks (the round shown can be the one before the current week, e.g. on a Monday). */
   if (kind === "junior") {
-    const recent = all.filter(e => e.first <= today && e.first >= addDays(today, -7) && e.last === e.first && e.row.id);
+    const recent = all.filter(e => e.first <= today && e.first >= addDays(today, -14) && e.last === e.first && e.row.id);
     await mapLimit(recent, 6, async e => {
       try {
         const sc = await api.getScorecard(e.row.id);
