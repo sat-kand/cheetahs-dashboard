@@ -798,7 +798,7 @@ function selectXII(players) {
   return { batters, keeper, keeperBasis, bowlers, captain };
 }
 /* Find the club's most recently played senior round and build the XII from it.
-   A round counts once its matches' scheduled dates have arrived, even if a team's scorecard
+   A round counts once its first match day has arrived (a two-day game's second day, a week later, does not hold it back, so Play Cricket's two-day rounds agree with PlayHQ's), even if a team's scorecard
    (in any grade) is still live, pending or at stumps; round.matches carries each match's status
    so callers can flag or skip whichever teams aren't finished yet.
    api adds getTeamMatches(teamId) -> the team's fixtures with round, status and schedule.
@@ -834,8 +834,8 @@ async function findLastRoundNow(api, now, seasonCount) {
   });
   const played = [...rounds.values()].filter(r => r.matches.size)
     .map(r => ({ ...r, first: [...r.matches.values()].map(m => m.first).filter(Boolean).sort()[0] || "", last: [...r.matches.values()].map(m => m.last).filter(Boolean).sort().pop() || "" }))
-    .filter(r => r.last && r.last <= today)
-    .sort((a, b) => b.last.localeCompare(a.last));
+    .filter(r => r.first && r.first <= today)
+    .sort((a, b) => b.first.localeCompare(a.first) || b.last.localeCompare(a.last));
   const failedTeams = failedIds.size;
   if (failedTeams || !played.length) return { round: null, failedTeams, teamIds };
   return { round: played[0], failedTeams, teamIds };
@@ -909,9 +909,11 @@ async function buildFifties(api, now) {
   const roster = await roundRoster(api, round, teamIds);
   let failed = 0;
   const list = [], wkts = [], maids = [], parts = [];
+  const noPhq = []; /* matches whose PlayHQ feed has no scorecard yet (a scorer using Play Cricket live scoring) */
   /* partnerships come from each match's scorecard, the same PlayHQ read the squads above already made (kept in memory) */
   await mapLimit([...round.matches.keys()], 6, async id => {
     let sc; try { sc = await api.getScorecard(id); } catch (x) { failed++; return; }
+    if (!((sc && sc.innings) || []).some(i => (i.batting || []).length)) noPhq.push(id);
     const status = (round.matches.get(id) || {}).status;
     for (const inn of (sc && sc.innings) || []) {
       if (!teamIds.has(inn.battingTeamId)) continue;
@@ -949,6 +951,44 @@ async function buildFifties(api, now) {
     }
     if (mdn > 0) maids.push({ id: e.id, name: e.name, grade: mGrade, rank: gradeRank(mGrade), maidens: mdn, balls, overs: ballsToOvers(balls), live: liveM });
   });
+  /* A match with nothing in PlayHQ yet but a live Play Cricket scorecard (same player ids) still counts for 50s, 4-wicket hauls
+     and maidens; partnerships need PlayHQ's fall-of-wickets so they wait for it. */
+  const maidBy = new Map(maids.map(x => [x.id, x]));
+  for (const id of noPhq) {
+    try {
+      const mine = [...roster.values()].filter(r => r.grades.has(id));
+      if (!mine.length) continue;
+      const label = mine[0].grades.get(id), info = round.matches.get(id) || {};
+      const live = NOT_FINISHED.has(String(info.status || "").toUpperCase()) || String(info.status || "").toUpperCase() === "PENDING";
+      const byId = new Map(mine.map(r => [r.id, r]));
+      for (const { team: t, match: m } of await pcFindMatches(label, info.first)) {
+        const sc = await pcApi().getScorecard(m.id);
+        if (!sc || !Array.isArray(sc.innings) || noFigures(sc)) continue;
+        const pcLive = !/^(completed|final|abandoned)$/i.test(String(m.status || "")) || live;
+        for (const inn of sc.innings) {
+          if (inn.battingTeamId === t.id) {
+            for (const b of inn.batting || []) {
+              const r = byId.get(b.participantId), runs = Number(b.runsScored) || 0;
+              if (!r || runs < HL_MIN_RUNS) continue;
+              list.push({ id: r.id, name: r.name, runs, notOut: Number(b.dismissalTypeId) === 1, balls: Number(b.ballsFaced) || 0, innings: 0, grade: label, rank: gradeRank(label), live: pcLive });
+            }
+          } else {
+            for (const b of inn.bowling || []) {
+              const r = byId.get(b.participantId); if (!r) continue;
+              wkts.push(...hlHauls({ bowlingStatistics: [b] }, { id: r.id, name: r.name, grade: label, rank: gradeRank(label), live: pcLive }, HL_MIN_WKTS));
+              const n = Number(b.maidensBowled) || 0;
+              if (n) {
+                const cur = maidBy.get(r.id) || { id: r.id, name: r.name, grade: label, rank: gradeRank(label), maidens: 0, balls: 0, live: pcLive };
+                cur.maidens += n; cur.balls += overBalls(b.oversBowled); cur.overs = ballsToOvers(cur.balls); cur.live = cur.live || pcLive;
+                if (!maidBy.has(r.id)) { maidBy.set(r.id, cur); maids.push(cur); }
+              }
+            }
+          }
+        }
+        break;
+      }
+    } catch (x) { failed++; }
+  }
   list.sort(hlOrder);
   wkts.sort(hlBowlOrder);
   maids.sort((a, b) => b.maidens - a.maidens || a.balls - b.balls || a.rank - b.rank || a.name.localeCompare(b.name));
