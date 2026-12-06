@@ -960,7 +960,12 @@ async function buildFifties(api, now) {
       if (!mine.length) continue;
       const label = mine[0].grades.get(id), info = round.matches.get(id) || {};
       const live = NOT_FINISHED.has(String(info.status || "").toUpperCase()) || String(info.status || "").toUpperCase() === "PENDING";
-      const byId = new Map(mine.map(r => [r.id, r]));
+      /* a live Play Cricket scorer's ids can differ from PlayHQ's, so a player is also matched by first initial + surname (when that is unique in the squad) */
+      const sk = n => { const w = String(n || "").toLowerCase().replace(/[^a-z ]/g, " ").split(/\s+/).filter(Boolean); return w.length ? w[0][0] + " " + w[w.length - 1] : ""; };
+      const nameCount = new Map(); mine.forEach(r => nameCount.set(sk(r.name), (nameCount.get(sk(r.name)) || 0) + 1));
+      const byName = new Map(mine.filter(r => nameCount.get(sk(r.name)) === 1).map(r => [sk(r.name), r]));
+      const byId = { get: pid => mine.find(r => r.id === pid) || null };
+      const find = b => byId.get(b.participantId) || byName.get(sk(b.playerShortName)) || null;
       for (const { team: t, match: m } of await pcFindMatches(label, info.first)) {
         const sc = await pcApi().getScorecard(m.id);
         if (!sc || !Array.isArray(sc.innings) || noFigures(sc)) continue;
@@ -968,13 +973,13 @@ async function buildFifties(api, now) {
         for (const inn of sc.innings) {
           if (inn.battingTeamId === t.id) {
             for (const b of inn.batting || []) {
-              const r = byId.get(b.participantId), runs = Number(b.runsScored) || 0;
+              const r = find(b), runs = Number(b.runsScored) || 0;
               if (!r || runs < HL_MIN_RUNS) continue;
               list.push({ id: r.id, name: r.name, runs, notOut: Number(b.dismissalTypeId) === 1, balls: Number(b.ballsFaced) || 0, innings: 0, grade: label, rank: gradeRank(label), live: pcLive });
             }
           } else {
             for (const b of inn.bowling || []) {
-              const r = byId.get(b.participantId); if (!r) continue;
+              const r = find(b); if (!r) continue;
               wkts.push(...hlHauls({ bowlingStatistics: [b] }, { id: r.id, name: r.name, grade: label, rank: gradeRank(label), live: pcLive }, HL_MIN_WKTS));
               const n = Number(b.maidensBowled) || 0;
               if (n) {
