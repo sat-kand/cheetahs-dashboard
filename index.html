@@ -1732,7 +1732,11 @@ async function buildScores(api, now, kind, opts) {
   const future = all.filter(e => e.first > today);
   /* A two-day (or longer) game can still be running on a day its start date doesn't cover today's date range,
      so "in progress" is read off each match's own status, not just worked out from the dates. */
-  const inProgressNow = all.some(e => e.first <= today && e.last >= today && (e.row.outcome === "progress" || e.row.outcome === "pending"));
+  /* A two-day game's second day is not in PlayHQ's fixture dates (see above), so on the Friday between its two days it
+     would look finished and the coming round would replace it. A game with a live status that began in the past week is
+     still in progress; the coming round only shows when nothing is. */
+  const inProgressNow = all.some(e => (e.first <= today && e.last >= today && (e.row.outcome === "progress" || e.row.outcome === "pending"))
+    || (e.row.outcome === "progress" && e.first <= today && e.first >= addDays(today, -7)));
   const wantUpcoming = isFriday && !inProgressNow;
 
   /* A bye row is normally matched to a round by its key (season + round name) - exact and precise.
