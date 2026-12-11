@@ -320,6 +320,38 @@ h1 { font-size: 1.55rem; line-height: 1.1; }
 .srow .l1 { gap: 2px 8px; }
 .st { font-size: 0.7rem; }
 .srow .time { color: var(--ink); font-weight: 600; }
+/* full scorecard under a tapped Scores row */
+.srow.tap { cursor: pointer; }
+.srow.tap:hover { background: var(--hover); }
+.srow .l2 .st::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 7px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.srow.tap:not([aria-expanded="true"]) .l2 .st::after { transform: translateY(-3px) rotate(45deg); }
+.srow[aria-expanded="true"] .l2 .st::after { transform: translateY(1px) rotate(-135deg); }
+.srow:not(.tap) .l2 .st::after { display: none; }
+.scx { margin: 6px -12px -9px; border-top: 1px solid var(--line); background: var(--surface); cursor: default; font-variant-numeric: tabular-nums; }
+.scx-head { padding: 9px 12px; background: var(--hover); font-size: 0.82rem; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
+.scx-head b { color: var(--ink); font-weight: 700; }
+.scx-tabs { display: flex; gap: 6px; padding: 9px 12px 0; }
+.scx-tab { flex: 1; min-width: 0; font: inherit; font-size: 0.8rem; padding: 6px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); cursor: pointer; text-align: center; line-height: 1.25; }
+.scx-tab b { display: block; font-weight: 700; }
+.scx-tab[aria-selected="true"] { border-color: var(--brand); background: var(--gold); color: var(--brand); }
+.scx h4 { margin: 10px 12px 4px; font-size: 0.85rem; color: var(--heading); }
+.scx h4 small { font-weight: 400; color: var(--muted); }
+.scx table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.82rem; }
+.scx th { text-align: right; font-weight: 600; font-size: 0.72rem; color: var(--muted); padding: 3px 3px; border-bottom: 1px solid var(--line); }
+.scx td { text-align: right; padding: 5px 3px; border-bottom: 1px solid var(--line); }
+.scx th:first-child, .scx td:first-child { text-align: left; padding-left: 12px; }
+.scx th:last-child, .scx td:last-child { padding-right: 12px; }
+.scx td.nm { overflow: hidden; }
+.scx td.nm b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scx td.nm small { display: block; color: var(--muted); font-size: 0.74rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scx td.r { font-weight: 700; }
+.scx tr.live td.nm b::after { content: " *"; color: #b3261e; }
+.scx-tot { display: flex; justify-content: space-between; gap: 8px; padding: 7px 12px; font-size: 0.82rem; border-bottom: 1px solid var(--line); }
+.scx-tot b { font-weight: 700; }
+.scx-note { padding: 6px 12px; font-size: 0.78rem; color: var(--muted); }
+.scx-note b { color: var(--ink); font-weight: 600; }
+.scx-msg { padding: 14px 12px; font-size: 0.85rem; color: var(--muted); }
+.scx-close { display: block; margin: 8px 12px 10px auto; font: inherit; font-size: 0.8rem; padding: 4px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); cursor: pointer; }
 #panel-milestones .toolbar .actions { margin-left: auto; }
 #panel-milestones .summary { background: none; border: 0; padding: 0; font-size: 0.88rem; color: var(--muted); text-wrap: pretty; }
 #panel-milestones .summary strong { color: var(--ink); }
@@ -3685,9 +3717,152 @@ async function resultsImage(d, kind) {
   });
   return new Promise((ok, bad) => cv.toBlob(b => b ? ok(b) : bad(new Error("Could not make the image.")), "image/png"));
 }
+/* ---- full scorecard of a match (a tapped Scores row) ----
+   PlayHQ's game summary has everything a scorecard needs: each batter's runs, balls, fours, sixes and how they were out
+   (bowler and fielder come from the shared dismissal records), the extras, fall of wickets and every bowler's figures.
+   A game PlayHQ has no scores for yet (a scorer on Play Cricket live scoring) is read from Play Cricket instead. */
+const SC_BLANK_NAME = "Player";
+function scOvers(v) { const n = Number(v); return Number.isFinite(n) ? String(Math.round(n * 10) / 10) : String(v == null ? "" : v); }
+function scCardFromPhq(d) {
+  const byId = new Map((d.appearances || []).map(a => [a.id, a]));
+  const nameOf = id => {
+    const a = byId.get(id);
+    if (!a) return SC_BLANK_NAME;
+    const n = [a.firstName, a.lastName].filter(x => x != null && String(x).trim() && !/^null$/i.test(String(x).trim())).join(" ").trim();
+    return n && n !== FILL_IN_NAME ? n : (a.isFillIn || n === FILL_IN_NAME ? "Fill-in" : SC_BLANK_NAME);
+  };
+  const teamName = id => ((d.teams || []).find(t => t.id === id) || {}).name || "";
+  const stat = (arr, type) => { const e = (arr || []).find(x => x.type === type); return e ? Number(e.value) || 0 : 0; };
+  const seen = new Map();
+  const innings = [];
+  for (const period of (d.periods || [])) {
+    const bat = (period.teams || []).find(t => t.discipline === "BATTING");
+    if (!bat) continue;
+    const bowl = (period.teams || []).find(t => t.discipline === "BOWLING");
+    const nth = (seen.get(bat.id) || 0) + 1; seen.set(bat.id, nth);
+    const out = new Map(); /* batter id -> how they were out */
+    for (const sh of period.sharedStatistics || []) {
+      const who = (role, all) => (sh.appearances || []).filter(a => a.role === role).map(a => a.id)[0];
+      const batter = who("BATTING"); if (!batter || out.has(batter)) continue;
+      const bw = who("BOWLING"), fl = who("FIELDING"), as = who("ASSISTANT_FIELDING");
+      const B = bw ? nameOf(bw) : "", F = fl ? nameOf(fl) : "";
+      let how;
+      switch (sh.type) {
+        case "BOWLED": how = "b " + B; break;
+        case "LEG_BEFORE_WICKET": how = "lbw b " + B; break;
+        case "CAUGHT": how = fl ? (fl === bw ? "c & b " + B : "c " + F + " b " + B) : "c b " + B; break;
+        case "STUMPED": how = "st " + F + (bw ? " b " + B : ""); break;
+        case "RUN_OUT": how = "run out" + (fl ? " (" + F + (as ? " / " + nameOf(as) : "") + ")" : ""); break;
+        default: how = String(sh.type || "out").toLowerCase().replace(/_/g, " ") + (bw ? " b " + B : "");
+      }
+      out.set(batter, how.replace(/\s+/g, " ").trim());
+    }
+    const apps = (bat.appearances || []).slice().sort((a, b) => (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0));
+    const live = /progress/i.test(String(bat.status || "")) || (!bat.status && /progress/i.test(String(d.status || "")) && period === d.periods[d.periods.length - 1]);
+    const wkts = stat(bat.statistics, "TOTAL_OUTS");
+    const batting = [], dnb = [];
+    let atCrease = 0;
+    for (const a of apps) {
+      const st = String(a.status || ""), balls = stat(a.statistics, "BALLS_FACED"), runs = stat(a.statistics, "TOTAL_RUNS");
+      const did = st === "OUT" || ((st === "NOT_OUT") && (balls > 0 || runs > 0)) || (live && st === "NOT_OUT" && batting.length < wkts + 2);
+      if (!did) { if (st && st !== "null") dnb.push(nameOf(a.id)); else if (st === "") { /* nothing recorded for this one */ } continue; }
+      const isOut = st === "OUT";
+      if (!isOut) atCrease++;
+      batting.push({ name: nameOf(a.id), how: isOut ? (out.get(a.id) || "out") : (live ? "batting" : "not out"), r: runs, b: balls, f: stat(a.statistics, "FOURS"), s: stat(a.statistics, "SIXES"),
+        sr: balls ? Math.round(runs * 1000 / balls) / 10 : 0, atCrease: !isOut && live });
+    }
+    const ex = k => stat(bat.statistics, k);
+    const parts = [["b", ex("EXTRA_BYES")], ["lb", ex("EXTRA_LEG_BYES")], ["w", ex("EXTRA_WIDES")], ["nb", ex("EXTRA_NO_BALLS")], ["pen", ex("EXTRA_PENALTY_RUNS")]].filter(x => x[1]);
+    const fow = (bat.fallOfWickets || []).slice().sort((x, y) => (Number(x.sequenceNo) || 0) - (Number(y.sequenceNo) || 0))
+      .map(f => ({ n: Number(f.sequenceNo) || 0, runs: Number(f.runs) || 0, name: nameOf(f.appearanceId), over: f.over == null ? "" : scOvers(f.over) }));
+    const bowling = (bowl ? bowl.appearances || [] : []).filter(a => stat(a.statistics, "OVERS") > 0 || stat(a.statistics, "WICKETS") > 0 || stat(a.statistics, "RUNS") > 0)
+      .sort((x, y) => (Number(x.displayOrder) || 0) - (Number(y.displayOrder) || 0))
+      .map(a => ({ name: nameOf(a.id), o: scOvers(stat(a.statistics, "OVERS")), m: stat(a.statistics, "MAIDENS"), r: stat(a.statistics, "RUNS"), w: stat(a.statistics, "WICKETS"),
+        econ: stat(a.statistics, "ECONOMY") ? (Math.round(stat(a.statistics, "ECONOMY") * 100) / 100).toFixed(2) : "", wd: stat(a.statistics, "WIDES"), nb: stat(a.statistics, "NO_BALLS") }));
+    innings.push({ teamId: bat.id, team: teamName(bat.id), bowlTeam: bowl ? teamName(bowl.id) : "", nth, runs: stat(bat.statistics, "TOTAL_SCORE") || stat(bat.statistics, "TOTALS"), wkts, overs: scOvers(stat(bat.statistics, "TOTAL_OVERS")),
+      close: String(bat.status || "").toLowerCase().replace(/_/g, " "), live, batting, dnb, extrasTotal: ex("TOTAL_EXTRAS"), extras: parts.map(x => x[1] + " " + x[0]).join(", "), fow, bowling });
+  }
+  return { innings, status: d.status, type: d.type, venue: ((d.playingSurfaces || [])[0] || {}).name || "", days: (d.schedule || []).map(x => x.dateTime) };
+}
+function scCardFromPc(sc, ourTeamId) {
+  const teamName = id => ((sc.teams || []).find(t => t.id === id) || {}).displayName || ((sc.teams || []).find(t => t.id === id) || {}).name || "";
+  const seen = new Map();
+  const innings = (sc.innings || []).map(i => {
+    const nth = (seen.get(i.battingTeamId) || 0) + 1; seen.set(i.battingTeamId, nth);
+    const live = /live|stumps|progress/i.test(String(sc.status || "")) && !/all out|declared|closed|complete/i.test(String(i.inningsCloseType || "")) && i === sc.innings[sc.innings.length - 1];
+    const batting = (i.batting || []).filter(b => b.didBat !== false && (Number(b.ballsFaced) > 0 || Number(b.runsScored) > 0 || (b.dismissalType && !/did\s*not\s*bat|absent/i.test(b.dismissalType))))
+      .sort((a, b) => (Number(a.batOrder) || Number(a.order) || 0) - (Number(b.batOrder) || Number(b.order) || 0))
+      .map(b => { const out = !/not out|^$/i.test(String(b.dismissalType || "")) && !/retired not out/i.test(String(b.dismissalType || ""));
+        const how = String(b.dismissalText || b.dismissalType || "").replace(/:/g, "").replace(/\s+/g, " ").trim();
+        return { name: b.playerShortName || SC_BLANK_NAME, how: out ? (how || "out") : (live ? "batting" : (how || "not out")), r: Number(b.runsScored) || 0, b: Number(b.ballsFaced) || 0, f: Number(b.foursScored) || 0, s: Number(b.sixesScored) || 0,
+          sr: Number(b.strikeRate) || (b.ballsFaced ? Math.round(b.runsScored * 1000 / b.ballsFaced) / 10 : 0), atCrease: !out && live }; });
+    const bowling = (i.bowling || []).slice().sort((a, b) => (Number(a.bowlOrder) || 0) - (Number(b.bowlOrder) || 0)).map(b => ({ name: b.playerShortName || SC_BLANK_NAME, o: scOvers(b.oversBowled), m: Number(b.maidensBowled) || 0,
+      r: Number(b.runsConceded) || 0, w: Number(b.wicketsTaken) || 0, econ: b.economy ? Number(b.economy).toFixed(2) : "", wd: Number(b.wideBalls) || 0, nb: Number(b.noBalls) || 0 }));
+    const parts = [["b", i.byesRuns], ["lb", i.legByesRuns], ["w", i.wideBalls], ["nb", i.noBalls], ["pen", i.penalties]].filter(x => Number(x[1]));
+    const fow = (i.fallOfWickets || []).map((f, k) => ({ n: Number(f.order) || k + 1, runs: Number(f.runs) || 0, name: f.playerShortName || "", over: "" }));
+    const bowlSide = (sc.teams || []).find(t => t.id !== i.battingTeamId);
+    return { teamId: i.battingTeamId, team: teamName(i.battingTeamId), bowlTeam: bowlSide ? (bowlSide.displayName || bowlSide.name || "") : "", nth, runs: Number(i.runsScored) || 0, wkts: Number(i.numberOfWicketsFallen) || 0, overs: scOvers(i.oversBowled), close: String(i.inningsCloseType || "").toLowerCase(), live,
+      batting, dnb: [], extrasTotal: Number(i.totalExtras) || 0, extras: parts.map(x => x[1] + " " + x[0]).join(", "), fow, bowling };
+  });
+  return { innings, status: sc.status, type: "", venue: (sc.venue && sc.venue.name) || "", days: (sc.matchSchedule || []).map(x => x.startDateTime) };
+}
+/* One game's scorecard: PlayHQ first, Play Cricket when PlayHQ has no scores for it yet. */
+async function scLoadCard(r, fresh) {
+  let card = null;
+  try {
+    const j = await phqJSON("/v2/games/" + r.id + "/summary", fresh ? { fresh: true } : undefined);
+    if (j && j.data) card = scCardFromPhq(j.data);
+  } catch (e) { card = null; }
+  if (card && card.innings.some(i => i.batting.length)) return card;
+  const found = await pcFindMatches(r.grade, r.first);
+  for (const { team, match } of found) {
+    const sc = fresh ? await pcApi().getScorecardFresh(match.id) : await pcApi().getScorecard(match.id);
+    if (!sc || !Array.isArray(sc.innings) || noFigures(sc)) continue;
+    return scCardFromPc(sc, team.id);
+  }
+  if (card) return card;
+  throw new Error("no scorecard");
+}
+function scInningsLabel(card, i) {
+  const twice = card.innings.filter(x => x.teamId === i.teamId).length > 1;
+  return (twice ? (i.nth === 1 ? "1st inns" : "2nd inns") : "");
+}
+function scScoreText(i) {
+  return i.wkts >= 10 || /all out/.test(i.close) ? i.runs + " all out" : i.runs + "-" + i.wkts + (/declared/.test(i.close) ? "d" : "");
+}
+function scFmtDate(iso) {
+  const d = new Date(iso);
+  return isNaN(d) ? "" : new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(d).replace(/,/g, "").replace(/\s?(am|pm)/i, m => m.trim().toLowerCase());
+}
+function scRender(card, r, tabNo, atIso) {
+  const inn = card.innings[Math.min(tabNo, card.innings.length - 1)];
+  if (!inn) return '<div class="scx-msg">No scores have been entered for this match yet.</div>';
+  let h = '<div class="scx-head"><span><b>' + esc(OUTCOME_LABEL[r.outcome] || r.outcome) + "</b>" + (r.outcome === "progress" && atIso ? " · updated " + new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit" }).format(new Date(atIso)).replace(/\s/g, "") : "") + "</span>";
+  const where = [card.venue || r.venue, card.days[0] ? scFmtDate(card.days[0]) + (card.days.length > 1 ? " (two days)" : "") : ""].filter(Boolean).join(" · ");
+  if (where) h += "<span>" + esc(where) + "</span>";
+  h += "</div>";
+  h += '<div class="scx-tabs" role="tablist">' + card.innings.map((x, n) => '<button class="scx-tab" role="tab" data-i="' + n + '" aria-selected="' + (x === inn) + '"><span>' + esc(x.team) + " " + esc(scInningsLabel(card, x)) + "</span><b>" + esc(scScoreText(x)) + "</b></button>").join("") + "</div>";
+  h += "<h4>Batting · " + esc(inn.team) + " <small>" + (inn.overs && inn.overs !== "0" ? "(" + esc(inn.overs) + " ov)" : "") + "</small></h4>";
+  h += '<table><colgroup><col style="width:41%"><col style="width:11%"><col style="width:11%"><col style="width:10%"><col style="width:10%"><col style="width:17%"></colgroup><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr>';
+  for (const b of inn.batting) h += '<tr' + (b.atCrease ? ' class="live"' : "") + '><td class="nm"><b>' + esc(b.name) + "</b><small>" + esc(b.how) + '</small></td><td class="r">' + b.r + "</td><td>" + b.b + "</td><td>" + b.f + "</td><td>" + b.s + "</td><td>" + (b.b ? b.sr.toFixed(1) : "-") + "</td></tr>";
+  h += "</table>";
+  h += '<div class="scx-tot"><span>' + (inn.extrasTotal || inn.extras ? "Extras " + inn.extrasTotal + (inn.extras ? " (" + esc(inn.extras) + ")" : "") : "Extras 0") + "</span><b>Total " + esc(scScoreText(inn)) + (inn.overs && inn.overs !== "0" ? " (" + esc(inn.overs) + " ov)" : "") + "</b></div>";
+  if (inn.dnb.length) h += '<div class="scx-note"><b>Did not bat</b> ' + esc(inn.dnb.join(", ")) + "</div>";
+  if (inn.fow.length) h += '<div class="scx-note"><b>Fall of wickets</b> ' + inn.fow.map(f => f.n + "-" + f.runs + (f.name ? " (" + esc(f.name) + (f.over ? ", " + esc(f.over) + " ov" : "") + ")" : "")).join(", ") + "</div>";
+  const bow = inn.bowling;
+  h += "<h4>Bowling" + (inn.bowlTeam ? " · " + esc(inn.bowlTeam) : "") + "</h4>";
+  if (bow.length) {
+    h += '<table><colgroup><col style="width:34%"><col style="width:11%"><col style="width:11%"><col style="width:12%"><col style="width:11%"><col style="width:21%"></colgroup><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th></tr>';
+    for (const b of bow) h += '<tr><td class="nm"><b>' + esc(b.name) + "</b>" + (b.wd || b.nb ? "<small>" + [b.wd ? b.wd + " wd" : "", b.nb ? b.nb + " nb" : ""].filter(Boolean).join(", ") + "</small>" : "") + '</td><td>' + esc(b.o) + "</td><td>" + b.m + "</td><td>" + b.r + '</td><td class="r">' + b.w + "</td><td>" + esc(b.econ || "-") + "</td></tr>";
+    h += "</table>";
+  } else h += '<div class="scx-note">No bowling figures yet.</div>';
+  h += '<button class="scx-close" type="button">Close</button>';
+  return h;
+}
 function scoresTab(prefix, kind, word) {
   let state = { state: "idle", data: null, at: null };
   let runNo = 0;
+  const openIds = new Set(), cards = new Map(), tabNo = new Map();
   function render() {
     const title = $(prefix + "-title"), list = $(prefix + "-list"), note = $(prefix + "-note");
     list.innerHTML = ""; note.textContent = "";
@@ -3710,6 +3885,13 @@ function scoresTab(prefix, kind, word) {
     for (const r of d.rows) {
       const row = document.createElement("div"); row.className = "srow";
       const noScores = r.outcome === "bye" || r.outcome === "upcoming" || r.outcome === "pending";
+      const tappable = !noScores && !!r.id && !/^bye/.test(r.id);
+      if (tappable) {
+        row.classList.add("tap"); row.tabIndex = 0; row.setAttribute("role", "button"); row.setAttribute("aria-expanded", String(openIds.has(r.id)));
+        const toggle = () => { if (openIds.has(r.id)) openIds.delete(r.id); else { openIds.add(r.id); if (!cards.has(r.id)) loadCard(r, r.outcome === "progress"); } render(); };
+        row.addEventListener("click", e => { if (e.target.closest(".scx")) return; toggle(); });
+        row.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target === row) { e.preventDefault(); toggle(); } });
+      }
       const l1 = document.createElement("div"); l1.className = "l1";
       const mine = document.createElement("span"); mine.className = "tm";
       const g = document.createElement("span"); g.className = "g"; g.textContent = shortGrade(r.grade);
@@ -3748,8 +3930,26 @@ function scoresTab(prefix, kind, word) {
         const tag = document.createElement("span"); tag.className = "nolist"; tag.textContent = "No Team List";
         l3.appendChild(tag); row.appendChild(l3);
       }
+      if (tappable && openIds.has(r.id)) row.appendChild(cardNode(r));
       list.appendChild(row);
     }
+  }
+  /* the full scorecard under a tapped row; what was opened stays open when the list redraws */
+  function cardNode(r) {
+    const box = document.createElement("div"); box.className = "scx";
+    const c = cards.get(r.id);
+    if (!c || c.state === "loading") { box.innerHTML = '<div class="scx-msg">Loading the scorecard…</div>'; return box; }
+    if (c.state === "error") { box.innerHTML = '<div class="scx-msg">Could not load this scorecard. Tap Refresh to try again.</div><button class="scx-close" type="button">Close</button>'; }
+    else box.innerHTML = scRender(c.card, r, tabNo.get(r.id) || (c.card.innings.length && r.outcome === "progress" ? c.card.innings.length - 1 : 0), c.at);
+    box.querySelectorAll(".scx-tab").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); tabNo.set(r.id, Number(b.dataset.i)); render(); }));
+    const close = box.querySelector(".scx-close");
+    if (close) close.addEventListener("click", e => { e.stopPropagation(); openIds.delete(r.id); render(); });
+    return box;
+  }
+  function loadCard(r, fresh) {
+    cards.set(r.id, { state: "loading" });
+    scLoadCard(r, fresh).then(card => { cards.set(r.id, { state: "ok", card, at: new Date().toISOString() }); }, () => { cards.set(r.id, { state: "error" }); })
+      .finally(() => { if (openIds.has(r.id)) render(); });
   }
   /* copied text: scores only, no overs or venue */
   const plain = list => list.length ? list.map(i => i.score).join(" & ") : "Yet to bat";
@@ -3775,6 +3975,7 @@ function scoresTab(prefix, kind, word) {
       const data = await buildScores(phq(), new Date(), kind, { onPartial: part => { if (run === runNo) { state.data = part; render(); } } });
       if (run !== runNo) return;
       state = { state: "ok", data, at: new Date().toISOString() };
+      for (const r of data.rows) if (openIds.has(r.id)) loadCard(r, true); /* an open scorecard follows the Refresh */
     } catch (e) {
       if (run !== runNo) return;
       state.state = "error";
