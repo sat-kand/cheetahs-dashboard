@@ -838,10 +838,10 @@ function selectXII(players) {
 function findLastRound(api, now, seasonCount) {
   return phqMemo(api, "lastRound" + (seasonCount || 2), () => findLastRoundNow(api, now, seasonCount));
 }
-async function findLastRoundNow(api, now, seasonCount) {
+/* Every senior round of the newest seasons, each with its matches and first/last day. */
+async function collectRounds(api, now, seasonCount) {
   const seasons = newestSeasons(await api.getSeasons(), now, seasonCount || 2);
   const teamIds = await teamIdsFor(api, seasons);
-  const today = ymdSydney(now);
   const rounds = new Map();
   /* A team can appear under more than one of the newest season records (see above), so failures are counted
      per distinct team, not per attempt - otherwise one flaky team can be counted twice and the "could not read
@@ -862,13 +862,27 @@ async function findLastRoundNow(api, now, seasonCount) {
       rounds.set(key, r);
     }
   });
-  const played = [...rounds.values()].filter(r => r.matches.size)
+  const list = [...rounds.values()].filter(r => r.matches.size)
     .map(r => ({ ...r, first: [...r.matches.values()].map(m => m.first).filter(Boolean).sort()[0] || "", last: [...r.matches.values()].map(m => m.last).filter(Boolean).sort().pop() || "" }))
-    .filter(r => r.first && r.first <= today)
-    .sort((a, b) => b.first.localeCompare(a.first) || b.last.localeCompare(a.last));
-  const failedTeams = failedIds.size;
+    .filter(r => r.first);
+  return { list, failedTeams: failedIds.size, teamIds };
+}
+async function findLastRoundNow(api, now, seasonCount) {
+  const { list, failedTeams, teamIds } = await collectRounds(api, now, seasonCount);
+  const today = ymdSydney(now);
+  /* a round counts from its first day, so Play Cricket's two-day rounds agree with PlayHQ's */
+  const played = list.filter(r => r.first <= today).sort((a, b) => b.first.localeCompare(a.first) || b.last.localeCompare(a.last));
   if (failedTeams || !played.length) return { round: null, failedTeams, teamIds };
   return { round: played[0], failedTeams, teamIds };
+}
+/* The coming round (the earliest one that has not started), or null when there is none. */
+function findNextRound(api, now, seasonCount) {
+  return phqMemo(api, "nextRound" + (seasonCount || 2), async () => {
+    const { list, failedTeams, teamIds } = await collectRounds(api, now, seasonCount);
+    const today = ymdSydney(now);
+    const next = list.filter(r => r.first > today).sort((a, b) => a.first.localeCompare(b.first) || a.last.localeCompare(b.last))[0];
+    return { round: next || null, failedTeams, teamIds };
+  });
 }
 /* Everyone in a club squad for the round's matches, with the grade they played each match in. */
 async function roundRoster(api, round, teamIds) {
@@ -1036,9 +1050,21 @@ async function buildFifties(api, now) {
    Each player's seasons are read newest first and the search stops at the first earlier senior match, so only the
    few real debutants cost a read of every season (past seasons are kept in the browser for 30 days). */
 async function buildDebutants(api, now) {
-  const { round, failedTeams, teamIds } = await findLastRound(api, now, 2);
+  let { round, failedTeams, teamIds } = await findLastRound(api, now, 2);
   if (!round) return { round: null, failedTeams };
-  const roster = await roundRoster(api, round, teamIds);
+  let roster = null, upcoming = false;
+  /* From Friday the coming round's squads are named, so the list looks ahead to it. If they are not named yet (or there is
+     no coming round) the round just played stays. */
+  if (new Date(ymdSydney(now) + "T12:00:00Z").getUTCDay() === 5) {
+    try {
+      const nx = await findNextRound(api, now, 2);
+      if (nx.round && !nx.failedTeams) {
+        const r = await roundRoster(api, nx.round, nx.teamIds);
+        if (r.size) { round = nx.round; teamIds = nx.teamIds; roster = r; upcoming = true; }
+      }
+    } catch (e) { /* keep the round just played */ }
+  }
+  if (!roster) roster = await roundRoster(api, round, teamIds);
   const seasons = (await api.getSeasons()).filter(s => s.startDate && parseDate(s.startDate) <= now)
     .sort((a, b) => parseDate(b.startDate) - parseDate(a.startDate));
   const allTeams = await teamIdsFor(api, seasons);   /* every club team of every season, with its grade */
@@ -1070,7 +1096,7 @@ async function buildDebutants(api, now) {
       live: status.some(x => NOT_FINISHED.has(String(x || "").toUpperCase())) });
   });
   list.sort((a, b) => a.rank - b.rank || String(a.grade).localeCompare(String(b.grade)) || a.name.localeCompare(b.name));
-  return { round: { name: round.name, season: round.season, first: round.first, last: round.last, matches: round.matches.size }, list, failed, failedTeams };
+  return { round: { name: round.name, season: round.season, first: round.first, last: round.last, matches: round.matches.size, upcoming }, list, failed, failedTeams };
 }
 /* Highest grade first (rank: lower is higher), then highest score, not out ahead on equal runs. */
 function hlOrder(a, b) {
@@ -3368,15 +3394,15 @@ function renderDebutants() {
     return;
   }
   const up = d.list.filter(p => p.junior), fresh = d.list.filter(p => !p.junior);
-  sum.innerHTML = "<strong>" + d.round.name + "</strong> (" + xiiRounds(d.round) + ", " + d.round.season + "), " + plural(d.round.matches, "senior match", "senior matches") + ": " +
-    (d.list.length ? plural(d.list.length, "senior debut", "senior debuts") : "no senior debuts") + (up.length ? ", " + up.length + " of them up from juniors" : "") + ".";
+  sum.innerHTML = "<strong>" + d.round.name + (d.round.upcoming ? " (upcoming)" : "") + "</strong> (" + xiiRounds(d.round) + ", " + d.round.season + "), " + plural(d.round.matches, "senior match", "senior matches") + ": " +
+    (d.list.length ? plural(d.list.length, d.round.upcoming ? "expected senior debut" : "senior debut", d.round.upcoming ? "expected senior debuts" : "senior debuts") : (d.round.upcoming ? "no expected senior debuts" : "no senior debuts")) + (up.length ? ", " + up.length + " of them up from juniors" : "") + ".";
   if (hlDeb.state === "error") sum.innerHTML += '<span class="bad">Could not refresh, so this is from ' + fmtDate(hlDeb.at) + ". Press Refresh to try again.</span>";
   if (d.failed > 0) sum.innerHTML += '<span class="bad">Could not check ' + plural(d.failed, "player", "players") + ", so some may be missing. Press Refresh to try again.</span>";
   const box = document.createElement("section");
   box.className = "lst";
   box.setAttribute("aria-label", "Debutants");
   box.innerHTML = '<div class="lst-h">Debutants<span class="n">' + d.list.length + "</span></div>";
-  if (!d.list.length) box.appendChild(listRow({ cls: "empty-row", text: "Nobody made a senior debut." }));
+  if (!d.list.length) box.appendChild(listRow({ cls: "empty-row", text: d.round.upcoming ? "Nobody is set to make a senior debut." : "Nobody made a senior debut." }));
   let no = 0;
   for (const [title, items] of [["Juniors making their senior debut", up], ["Senior debut", fresh]]) {
     if (!items.length) continue;
