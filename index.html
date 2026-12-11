@@ -328,8 +328,6 @@ h1 { font-size: 1.55rem; line-height: 1.1; }
 .srow[aria-expanded="true"] .l2 .st::after { transform: translateY(1px) rotate(-135deg); }
 .srow:not(.tap) .l2 .st::after { display: none; }
 .scx { margin: 6px -12px -9px; border-top: 1px solid var(--line); background: var(--surface); cursor: default; font-variant-numeric: tabular-nums; }
-.scx-head { padding: 9px 12px; background: var(--hover); font-size: 0.82rem; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
-.scx-head b { color: var(--ink); font-weight: 700; }
 .scx-tabs { display: flex; gap: 6px; padding: 9px 12px 0; }
 .scx-tab { flex: 1; min-width: 0; font: inherit; font-size: 0.8rem; padding: 6px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); cursor: pointer; text-align: center; line-height: 1.25; }
 .scx-tab b { display: block; font-weight: 700; }
@@ -3830,17 +3828,10 @@ function scInningsLabel(card, i) {
 function scScoreText(i) {
   return i.wkts >= 10 || /all out/.test(i.close) ? i.runs + " all out" : i.runs + "-" + i.wkts + (/declared/.test(i.close) ? "d" : "");
 }
-function scFmtDate(iso) {
-  const d = new Date(iso);
-  return isNaN(d) ? "" : new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(d).replace(/,/g, "").replace(/\s?(am|pm)/i, m => m.trim().toLowerCase());
-}
-function scRender(card, r, tabNo, atIso) {
+function scRender(card, r, tabNo) {
   const inn = card.innings[Math.min(tabNo, card.innings.length - 1)];
   if (!inn) return '<div class="scx-msg">No scores have been entered for this match yet.</div>';
-  let h = '<div class="scx-head"><span><b>' + esc(OUTCOME_LABEL[r.outcome] || r.outcome) + "</b>" + (r.outcome === "progress" && atIso ? " · updated " + new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit" }).format(new Date(atIso)).replace(/\s/g, "") : "") + "</span>";
-  const where = [card.venue || r.venue, card.days[0] ? scFmtDate(card.days[0]) + (card.days.length > 1 ? " (two days)" : "") : ""].filter(Boolean).join(" · ");
-  if (where) h += "<span>" + esc(where) + "</span>";
-  h += "</div>";
+  let h = "";
   h += '<div class="scx-tabs" role="tablist">' + card.innings.map((x, n) => '<button class="scx-tab" role="tab" data-i="' + n + '" aria-selected="' + (x === inn) + '"><span>' + esc(x.team) + " " + esc(scInningsLabel(card, x)) + "</span><b>" + esc(scScoreText(x)) + "</b></button>").join("") + "</div>";
   h += "<h4>Batting · " + esc(inn.team) + " <small>" + (inn.overs && inn.overs !== "0" ? "(" + esc(inn.overs) + " ov)" : "") + "</small></h4>";
   h += '<table><colgroup><col style="width:41%"><col style="width:11%"><col style="width:11%"><col style="width:10%"><col style="width:10%"><col style="width:17%"></colgroup><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr>';
@@ -3940,7 +3931,7 @@ function scoresTab(prefix, kind, word) {
     const c = cards.get(r.id);
     if (!c || c.state === "loading") { box.innerHTML = '<div class="scx-msg">Loading the scorecard…</div>'; return box; }
     if (c.state === "error") { box.innerHTML = '<div class="scx-msg">Could not load this scorecard. Tap Refresh to try again.</div><button class="scx-close" type="button">Close</button>'; }
-    else box.innerHTML = scRender(c.card, r, tabNo.get(r.id) || (c.card.innings.length && r.outcome === "progress" ? c.card.innings.length - 1 : 0), c.at);
+    else box.innerHTML = scRender(c.card, r, tabNo.has(r.id) ? tabNo.get(r.id) : (r.outcome === "progress" ? Math.max(0, c.card.innings.length - 1) : 0));
     box.querySelectorAll(".scx-tab").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); tabNo.set(r.id, Number(b.dataset.i)); render(); }));
     const close = box.querySelector(".scx-close");
     if (close) close.addEventListener("click", e => { e.stopPropagation(); openIds.delete(r.id); render(); });
