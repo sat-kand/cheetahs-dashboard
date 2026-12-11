@@ -3729,7 +3729,7 @@ function scCardFromPhq(d) {
     const a = byId.get(id);
     if (!a) return SC_BLANK_NAME;
     const n = [a.firstName, a.lastName].filter(x => x != null && String(x).trim() && !/^null$/i.test(String(x).trim())).join(" ").trim();
-    return n || (a.isFillIn ? FILL_IN_NAME : SC_BLANK_NAME);
+    return n && n !== FILL_IN_NAME ? n : (a.isFillIn || n === FILL_IN_NAME ? "Fill-in" : SC_BLANK_NAME);
   };
   const teamName = id => ((d.teams || []).find(t => t.id === id) || {}).name || "";
   const stat = (arr, type) => { const e = (arr || []).find(x => x.type === type); return e ? Number(e.value) || 0 : 0; };
