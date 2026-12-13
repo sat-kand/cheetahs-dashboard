@@ -501,7 +501,7 @@ h1 { font-size: 1.55rem; line-height: 1.1; }
       <div class="grid xii-grid" id="hw-grid"></div>
     </section>
     <section class="block" aria-labelledby="h-hlm">
-      <h2 id="h-hlm">Senior most maiden overs of the round</h2>
+      <h2 id="h-hlm">Senior most maiden overs in an innings</h2>
       <div class="summary" id="hm-summary">Loading the most recently played round…</div>
       <div class="grid xii-grid" id="hm-grid"></div>
     </section>
@@ -974,13 +974,15 @@ async function buildFifties(api, now) {
   await mapLimit([...roster.values()], 6, async e => {
     let perf;
     try { perf = await api.getPerf(e.id, round.seasonId); } catch (x) { failed++; return; }
-    let mdn = 0, balls = 0, liveM = false, mGrade = null;
     for (const m of (Array.isArray(perf) ? perf : [])) {
       if (!e.grades.has(m.id)) continue;
-      for (const b of (m.bowlingStatistics || [])) {
-        const n = Number(b.maidens) || 0; balls += overBalls(b.oversBowled);
-        if (n) { mdn += n; if (!mGrade || gradeRank(e.grades.get(m.id)) < gradeRank(mGrade)) mGrade = e.grades.get(m.id); liveM = liveM || NOT_FINISHED.has(String(((round.matches.get(m.id) || {}).status) || "").toUpperCase()); }
-      }
+      const bowls = m.bowlingStatistics || [];
+      bowls.forEach((b, i) => {
+        const n = Number(b.maidens) || 0; if (!n) return;
+        const g = e.grades.get(m.id), balls = overBalls(b.oversBowled);
+        maids.push({ id: e.id, name: e.name, grade: g, rank: gradeRank(g), maidens: n, balls, overs: ballsToOvers(balls), innings: bowls.length > 1 ? i + 1 : 0,
+          live: NOT_FINISHED.has(String(((round.matches.get(m.id) || {}).status) || "").toUpperCase()) });
+      });
       const bats = m.battingStatistics || [];
       bats.forEach((b, i) => {
         const runs = Number(b.runsScored) || 0;
@@ -993,11 +995,9 @@ async function buildFifties(api, now) {
       const grade = e.grades.get(m.id), status = (round.matches.get(m.id) || {}).status;
       wkts.push(...hlHauls(m, { id: e.id, name: e.name, grade, rank: gradeRank(grade), live: NOT_FINISHED.has(String(status || "").toUpperCase()) }, HL_MIN_WKTS));
     }
-    if (mdn > 0) maids.push({ id: e.id, name: e.name, grade: mGrade, rank: gradeRank(mGrade), maidens: mdn, balls, overs: ballsToOvers(balls), live: liveM });
   });
   /* A match with nothing in PlayHQ yet but a live Play Cricket scorecard (same player ids) still counts for 50s, 4-wicket hauls
      and maidens; partnerships need PlayHQ's fall-of-wickets so they wait for it. */
-  const maidBy = new Map(maids.map(x => [x.id, x]));
   for (const id of noPhq) {
     try {
       const mine = [...roster.values()].filter(r => r.grades.has(id));
@@ -1027,9 +1027,8 @@ async function buildFifties(api, now) {
               wkts.push(...hlHauls({ bowlingStatistics: [b] }, { id: r.id, name: r.name, grade: label, rank: gradeRank(label), live: pcLive }, HL_MIN_WKTS));
               const n = Number(b.maidensBowled) || 0;
               if (n) {
-                const cur = maidBy.get(r.id) || { id: r.id, name: r.name, grade: label, rank: gradeRank(label), maidens: 0, balls: 0, live: pcLive };
-                cur.maidens += n; cur.balls += overBalls(b.oversBowled); cur.overs = ballsToOvers(cur.balls); cur.live = cur.live || pcLive;
-                if (!maidBy.has(r.id)) { maidBy.set(r.id, cur); maids.push(cur); }
+                const balls = overBalls(b.oversBowled);
+                maids.push({ id: r.id, name: r.name, grade: label, rank: gradeRank(label), maidens: n, balls, overs: ballsToOvers(balls), innings: 0, live: pcLive });
               }
             }
           }
@@ -3333,14 +3332,14 @@ function renderMaidens(d, where, loading) {
   if (hl.state === "error" && !hl.data) { sum.innerHTML = '<span class="bad" style="margin:0">Could not load the matches. Press Refresh to try again.</span>'; return; }
   if (!d.round) { sum.innerHTML = "<strong>No matches have been played yet.</strong>"; return; }
   const all = d.maids || [], top = all.length ? all[0].maidens : 0, items = all.filter(p => p.maidens === top);
-  sum.innerHTML = where(d) + (items.length ? "most maiden overs: " + plural(top, "maiden", "maidens") + "." : "no maiden overs were bowled.");
+  sum.innerHTML = where(d) + (items.length ? "most maiden overs in an innings: " + plural(top, "maiden", "maidens") + "." : "no maiden overs were bowled.");
   if (items.some(p => p.live)) sum.innerHTML += '<span class="bad">Figures marked "Not finished" are from matches still in progress and may change.</span>';
   if (d.failed > 0) sum.innerHTML += '<span class="bad">Could not check ' + plural(d.failed, "player", "players") + ", so they may be missing. Press Refresh to try again.</span>";
   const box = document.createElement("section");
   box.className = "lst"; box.setAttribute("aria-label", "Most maiden overs");
   box.innerHTML = '<div class="lst-h">Most maiden overs<span class="n">' + items.length + "</span></div>";
   if (!items.length) box.appendChild(listRow({ cls: "empty-row", text: "No maiden overs were bowled." }));
-  items.forEach((p, i) => box.appendChild(listRow({ no: i + 1, name: p.name, sub: shortGrade(p.grade), fig: String(p.maidens), figSub: p.maidens === 1 ? "maiden" : "maidens", live: p.live })));
+  items.forEach((p, i) => box.appendChild(listRow({ no: i + 1, name: p.name, sub: shortGrade(p.grade) + (p.innings ? " · innings " + p.innings : ""), fig: String(p.maidens), figSub: p.maidens === 1 ? "maiden" : "maidens", live: p.live })));
   grid.appendChild(box);
 }
 /* Partnerships of HL_MIN_PARTNERSHIP runs or more, biggest first. */
@@ -3443,7 +3442,7 @@ function hlText(view) {
     add("Parramatta Cheetahs senior 4 wickets" + st, d.senior, HL_MIN_WKTS, HL_MIN_WKTS, HL_BOWL);
     if (d.senior.round) {
       const all = d.senior.maids || [], top = all.length ? all[0].maidens : 0;
-      out.push("Parramatta Cheetahs senior most maiden overs" + st, "");
+      out.push("Parramatta Cheetahs senior most maiden overs in an innings" + st, "");
       if (!top) out.push("No maiden overs were bowled.");
       all.filter(p => p.maidens === top).forEach((p, i) => out.push((i + 1) + ". " + p.name + " (" + shortGrade(p.grade) + ") - " + plural(top, "maiden", "maidens") + (p.live ? " (not finished)" : "")));
       out.push("");
