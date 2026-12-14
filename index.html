@@ -2040,8 +2040,16 @@ function premiershipList() {
     .sort((a, b) => b.value - a.value || a.who.localeCompare(b.who));
 }
 
-/* ---- Club records (every completed senior match in Play Cricket) ---- */
+/* ---- Club records (every finished senior match in Play Cricket) ---- */
 const RECORDS_TOP = 10;
+/* Finished matches: completed ones (wins, draws, ties) and abandoned ones, so a big total made before rain stopped play
+   (the 2024/25 B11 grand final's 357) still counts. Win-based records still need a winner, which abandoned games lack. */
+function recordMatch(m) {
+  const st = String(m.status).toUpperCase();
+  if (st === "COMPLETED") return true;
+  /* an abandoned game counts only if a ball was bowled, so washouts add nothing (and no extra team-sheet reads) */
+  return st === "ABANDONED" && (m.teams || []).some(t => parseScoreText(t.scoreText).length);
+}
 /* "9-307d & 0-0" becomes [{ wickets: 9, runs: 307, text: "9-307d", declared: true }]; an innings that never started is left out.
    Older scorecards write a declaration as "9d-336". */
 function parseScoreText(text) {
@@ -2088,7 +2096,7 @@ async function buildRecords(api) {
       let list;
       try { list = await api.getTeamMatches(t.id); } catch (e) { failed++; return; }
       for (const m of list) {
-        if (m.matchType === "BYE" || String(m.status).toUpperCase() !== "COMPLETED") continue;
+        if (m.matchType === "BYE" || !recordMatch(m)) continue;
         const us = (m.teams || []).find(x => x.id === t.id), them = (m.teams || []).find(x => x.id !== t.id);
         if (!us || !them) continue;
         const days = (m.matchSchedule || []).map(x => parseDate(x.startDateTime)).filter(d => !isNaN(d)).map(ymdSydney).sort();
@@ -2289,7 +2297,7 @@ async function buildJuniorRecords(api) {
     await mapLimit(teams, 4, async t => {
       try {
         for (const m of await api.getTeamMatches(t.id)) {
-          if (m.matchType === "BYE" || String(m.status).toUpperCase() !== "COMPLETED") continue;
+          if (m.matchType === "BYE" || !recordMatch(m)) continue;
           const us = (m.teams || []).find(x => x.id === t.id), them = (m.teams || []).find(x => x.id !== t.id);
           if (!us || !them) continue;
           const days = (m.matchSchedule || []).map(x => parseDate(x.startDateTime)).filter(d => !isNaN(d)).map(ymdSydney).sort();
