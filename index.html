@@ -4236,32 +4236,53 @@ function hcPoolPlayers(pool) {
 function hcWork(pool) {
   if (!hc.work[pool]) {
     const saved = hc.data && hc.data.teams && hc.data.teams[pool];
-    hc.work[pool] = saved ? { teams: saved.teams.map(t => ({ name: t.name, ids: t.ids.slice() })), min: saved.min, at: saved.at, dirty: false }
-      : { teams: [], min: 7, at: 0, dirty: false };
+    hc.work[pool] = saved ? { teams: saved.teams.map(t => ({ name: t.name, ids: t.ids.slice() })), n: saved.teams.length, at: saved.at, dirty: false }
+      : { teams: [], n: 2, at: 0, dirty: false };
   }
   const ids = new Set(hcPoolPlayers(pool).map(p => p.id));
   for (const t of hc.work[pool].teams) t.ids = t.ids.filter(id => ids.has(id));
   return hc.work[pool];
 }
 function hcDayCounts(players) { return HC_DAYS.map(([d]) => players.filter(p => p.days.includes(d)).length); }
-/* Older age groups first, each shuffled, then each player goes to the team that is lightest on the days they can play,
-   then has fewest of their age group, then fewest players: every Saturday evens out and the ages mix. */
+/* Each Saturday split evenly first: every team gets the same number of that day's players, give or take one. Then the age
+   groups are mixed, then the squads evened out. A first pass places players one at a time (older groups first, shuffled);
+   then players are moved and swapped between teams while that makes the split more even. */
 function hcSplit(players, n) {
   const order = HC_ALL_AGES.slice().reverse();
   const list = players.map(p => ({ p, r: Math.random() })).sort((a, b) => order.indexOf(a.p.age) - order.indexOf(b.p.age) || b.p.days.length - a.p.days.length || a.r - b.r).map(x => x.p);
-  const teams = Array.from({ length: n }, (_, i) => ({ name: "Team " + (i + 1), ids: [], day: {}, age: {} }));
+  const T = Array.from({ length: n }, () => ({ ps: [], day: HC_DAYS.map(() => 0), age: {} }));
+  const dayIdx = p => HC_DAYS.map(([d], k) => p.days.includes(d) ? k : -1).filter(k => k >= 0);
+  const add = (t, p, s) => { t.ps[s > 0 ? "push" : "splice"](...(s > 0 ? [p] : [t.ps.indexOf(p), 1])); for (const k of dayIdx(p)) t.day[k] += s; t.age[p.age] = (t.age[p.age] || 0) + s; };
+  /* how uneven a team is: per-day counts weigh most, then age mix, then squad size */
+  const cost = t => t.day.reduce((s, c) => s + c * c * 100, 0) + Object.values(t.age).reduce((s, c) => s + c * c * 3, 0) + t.ps.length * t.ps.length;
   for (const p of list) {
-    let best = null, bestCost = Infinity;
-    for (const t of teams) {
-      const cost = p.days.reduce((s, d) => s + (t.day[d] || 0) * 10, 0) + (t.age[p.age] || 0) * 4 + t.ids.length + Math.random() * 0.1;
-      if (cost < bestCost) { bestCost = cost; best = t; }
-    }
-    best.ids.push(p.id);
-    for (const d of p.days) best.day[d] = (best.day[d] || 0) + 1;
-    best.age[p.age] = (best.age[p.age] || 0) + 1;
+    let best = T[0], bestCost = Infinity;
+    for (const t of T) { add(t, p, 1); const c = cost(t) + Math.random() * 0.01; add(t, p, -1); if (c < bestCost) { bestCost = c; best = t; } }
+    add(best, p, 1);
   }
-  return teams.map(t => ({ name: t.name, ids: t.ids }));
+  for (let pass = 0, better = true; better && pass < 40; pass++) {
+    better = false;
+    for (const a of T) for (const b of T) {
+      if (a === b) continue;
+      for (const p of a.ps.slice()) {
+        const before = cost(a) + cost(b);
+        add(a, p, -1); add(b, p, 1);
+        if (cost(a) + cost(b) < before - 1e-9) { better = true; continue; }
+        let swapped = false;
+        for (const q of b.ps.slice()) {
+          if (q === p) continue;
+          add(b, q, -1); add(a, q, 1);
+          if (cost(a) + cost(b) < before - 1e-9) { better = true; swapped = true; break; }
+          add(a, q, -1); add(b, q, 1);
+        }
+        if (!swapped) { add(b, p, -1); add(a, p, 1); }
+      }
+    }
+  }
+  return T.map((t, i) => ({ name: "Team " + (i + 1), ids: t.ps.map(p => p.id) }));
 }
+/* players each team can field on a Saturday with n teams: [fewest, most] */
+function hcFair(avail, n) { return [Math.floor(avail / n), Math.ceil(avail / n)]; }
 function hcDots(p) { return '<span class="hc-dots">' + HC_DAYS.map(([d, l]) => '<b class="' + (p.days.includes(d) ? "y" : "") + '" title="' + l + '">' + l.split(" ")[0] + "</b>").join("") + "</span>"; }
 function hcMoveSelect(pool, id, current) {
   const w = hcWork(pool);
@@ -4300,19 +4321,19 @@ function renderHC() {
     '<select id="hc-add-age" aria-label="Age group">' + P.ages.map(a => "<option>" + a + "</option>").join("") + "</select>" +
     '<div class="hc-add-days">' + HC_DAYS.map(([d, l]) => '<label><input type="checkbox" value="' + d + '" checked> ' + l + "</label>").join("") + '</div><button type="submit" class="copy">Add</button><div class="hc-err" id="hc-add-err"></div></form></section>';
   /* teams */
-  const minDay = Math.min(...days), minIdx = days.indexOf(minDay), suggest = Math.max(1, Math.floor(minDay / (w.min || 1)));
-  const nTeams = w.teams.length || suggest;
-  h += '<section class="hc-teams"><div class="hc-ctl"><label>Min players each day <input type="number" id="hc-min" min="1" max="20" value="' + w.min + '"></label><label>Teams <input type="number" id="hc-n" min="1" max="20" value="' + nTeams + '"></label></div>';
-  h += '<p class="hc-hint">' + (players.length ? "Fewest available on one Saturday: " + minDay + " (" + HC_DAYS[minIdx][1] + "), so " + plural(suggest, "team", "teams") + " of at least " + w.min + " fit." : "Teams can be made once players sign up.") + "</p>";
+  const nTeams = w.n, fair = days.map(c => hcFair(c, nTeams)), least = Math.min(...fair.map(f => f[0]));
+  h += '<section class="hc-teams"><div class="hc-ctl"><label>Teams <input type="number" id="hc-n" min="1" max="20" value="' + nTeams + '"></label></div>';
+  h += '<p class="hc-hint">' + (players.length ? "With " + plural(nTeams, "team", "teams") + ", each team has on the field: " +
+    HC_DAYS.map(([, l], k) => l + " " + (fair[k][0] === fair[k][1] ? fair[k][0] : fair[k][0] + "-" + fair[k][1])).join(", ") + ". So every team can field at least " + least + " on all three Saturdays." : "Teams can be made once players sign up.") + "</p>";
   if (players.length) h += '<button type="button" class="hc-btn" id="hc-split">' + (w.teams.length ? (hc.arm === "split" ? "Tap again to re-split (replaces these teams)" : "Re-split into " + plural(nTeams, "team", "teams")) : "Split " + players.length + " players into " + plural(nTeams, "team", "teams")) + "</button>";
   const inTeam = new Set();
   w.teams.forEach((t, i) => {
     const ps = t.ids.map(id => byId.get(id)).filter(Boolean); ps.forEach(p => inTeam.add(p.id));
-    const dc = hcDayCounts(ps), short = dc.map(n => n < w.min);
+    const dc = hcDayCounts(ps), short = dc.map((c, k) => c < Math.floor(days[k] / w.teams.length)); /* fewer than its share of that day's players */
     h += '<div class="hc-team"><div class="hc-team-h"><input type="text" class="hc-name" data-t="' + i + '" value="' + esc(t.name) + '" aria-label="Team name" maxlength="40"><span class="hc-cnt">' + plural(ps.length, "player", "players") + "</span>" +
       (ps.length ? "" : '<button type="button" class="hc-x" data-rmteam="' + i + '" aria-label="Remove empty team">&times;</button>') + "</div>";
     h += '<div class="hc-days">' + HC_DAYS.map(([, l], k) => '<span class="' + (short[k] ? "lo" : "") + '">' + l + " · " + dc[k] + "</span>").join("") + "</div>";
-    if (short.some(Boolean)) h += '<div class="hc-warn">Short on ' + HC_DAYS.filter((_, k) => short[k]).map(x => x[1]).join(" and ") + ". Move in a player who's free that day.</div>";
+    if (short.some(Boolean)) h += '<div class="hc-warn">Fewer than the other teams on ' + HC_DAYS.filter((_, k) => short[k]).map(x => x[1]).join(" and ") + ". Move in a player who's free that day.</div>";
     for (const p of ps) h += '<div class="lr"><div class="who"><div class="nm">' + esc(p.name) + '</div><div class="sub2">' + esc(p.age) + "</div></div>" + hcDots(p) + hcMoveSelect(pool, p.id, i) + "</div>";
     if (!ps.length) h += '<div class="lr empty-row">No players yet.</div>';
     h += "</div>";
@@ -4341,14 +4362,12 @@ function hcWire() {
   body.querySelector(".hc-copylink").addEventListener("click", e => hcCopy(HC_SIGNUP_URL, e.target, "Copy link"));
   body.querySelector(".hc-lockbtn").addEventListener("click", () => { hc.pin = ""; hcSetPin(""); hc.data = null; hc.work = { A: null, B: null }; hc.state = "locked"; renderHC(); });
   body.querySelectorAll("[data-pool]").forEach(b => b.addEventListener("click", () => { hc.pool = b.dataset.pool; hc.arm = ""; renderHC(); }));
-  const min = $("hc-min"); if (min) min.addEventListener("change", () => { w.min = Math.max(1, Math.min(20, Number(min.value) || 1)); if (w.teams.length) w.dirty = true; renderHC(); });
-  const n = $("hc-n"); if (n) n.addEventListener("change", () => { hc.nPick = Math.max(1, Math.min(20, Number(n.value) || 1)); const b = $("hc-split"); if (b) b.textContent = (w.teams.length ? "Re-split into " : "Split " + hcPoolPlayers(pool).length + " players into ") + plural(hc.nPick, "team", "teams"); });
+  const n = $("hc-n"); if (n) n.addEventListener("change", () => { w.n = Math.max(1, Math.min(20, Number(n.value) || 1)); hc.arm = ""; renderHC(); });
   const sp = $("hc-split");
   if (sp) sp.addEventListener("click", () => {
     if (w.teams.length && hc.arm !== "split") { hc.arm = "split"; renderHC(); setTimeout(() => { if (hc.arm === "split") { hc.arm = ""; renderHC(); } }, 4000); return; }
     hc.arm = "";
-    const count = Math.max(1, Math.min(20, Number($("hc-n").value) || 1));
-    w.teams = hcSplit(hcPoolPlayers(pool), count); dirty();
+    w.teams = hcSplit(hcPoolPlayers(pool), w.n); dirty();
   });
   body.querySelectorAll(".hc-move").forEach(s => s.addEventListener("change", () => {
     if (s.value === "") return;
@@ -4358,16 +4377,16 @@ function hcWire() {
     dirty();
   }));
   body.querySelectorAll(".hc-name").forEach(inp => inp.addEventListener("change", () => { w.teams[Number(inp.dataset.t)].name = inp.value.trim() || "Team " + (Number(inp.dataset.t) + 1); dirty(); }));
-  body.querySelectorAll("[data-rmteam]").forEach(b => b.addEventListener("click", () => { w.teams.splice(Number(b.dataset.rmteam), 1); dirty(); }));
-  const at = $("hc-addteam"); if (at) at.addEventListener("click", () => { w.teams.push({ name: "Team " + (w.teams.length + 1), ids: [] }); dirty(); });
+  body.querySelectorAll("[data-rmteam]").forEach(b => b.addEventListener("click", () => { w.teams.splice(Number(b.dataset.rmteam), 1); w.n = Math.max(1, w.teams.length); dirty(); }));
+  const at = $("hc-addteam"); if (at) at.addEventListener("click", () => { w.teams.push({ name: "Team " + (w.teams.length + 1), ids: [] }); w.n = w.teams.length; dirty(); });
   const wa = $("hc-wa"); if (wa) wa.addEventListener("click", () => hcCopy(hcText(pool), wa, "Copy for WhatsApp"));
   const sv = $("hc-save");
   if (sv) sv.addEventListener("click", async () => {
     sv.disabled = true; sv.textContent = "Saving…";
     try {
-      const j = await hcFetch("/teams", { method: "PUT", body: JSON.stringify({ pool, min: w.min, teams: w.teams }) });
+      const j = await hcFetch("/teams", { method: "PUT", body: JSON.stringify({ pool, teams: w.teams }) });
       w.dirty = false; w.at = j.at;
-      if (hc.data) hc.data.teams[pool] = { teams: w.teams.map(t => ({ name: t.name, ids: t.ids.slice() })), min: w.min, at: j.at };
+      if (hc.data) hc.data.teams[pool] = { teams: w.teams.map(t => ({ name: t.name, ids: t.ids.slice() })), at: j.at };
       renderHC();
     } catch (e) { if (e.status === 401) return hcLocked(); sv.disabled = false; sv.textContent = "Save teams"; $("hc-saved").innerHTML = '<span class="bad">Could not save. Try again.</span>'; }
   });
