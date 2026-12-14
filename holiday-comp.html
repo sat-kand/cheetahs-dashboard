@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Junior holiday comp - Parramatta Cheetahs</title>
+<meta name="theme-color" content="#452403">
+<link rel="icon" type="image/png" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --brand: #452403; --gold: #FFC72C; --bg: #f6f2ec; --surface: #fff; --ink: #2b1d10; --muted: #6b5a48; --line: #e3d9cb; --hover: #fbf0cf; --bad: #b3261e; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1a0e04; --surface: #2a1a0a; --ink: #f5ecde; --muted: #c2b093; --line: #4a3520; --hover: #3a260f; --bad: #ff9b94; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Barlow", system-ui, -apple-system, "Segoe UI", Arial, sans-serif; font-size: 16px; line-height: 1.45; }
+.mast { background: var(--brand); border-bottom: 5px solid var(--gold); }
+.mast-in { max-width: 520px; margin: 0 auto; padding: 14px 16px; display: flex; align-items: center; gap: 14px; }
+.mast img { height: 64px; width: auto; }
+h1 { margin: 0; font-family: "Barlow Condensed", "Arial Narrow", Arial, sans-serif; font-weight: 700; font-size: 1.8rem; line-height: 1.05; text-transform: uppercase; color: #fff; }
+.mast p { margin: 4px 0 0; color: #e6d6bd; font-size: 0.95rem; }
+main { max-width: 520px; margin: 0 auto; padding: 20px 16px 48px; }
+form, .done { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+label.f { display: block; font-weight: 600; margin: 16px 0 6px; }
+label.f:first-child { margin-top: 0; }
+input[type=text] { width: 100%; font: inherit; padding: 11px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+input[type=text]:focus, .opt:focus-within { outline: 3px solid var(--gold); outline-offset: 1px; }
+.ages { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt { position: relative; display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; cursor: pointer; background: var(--surface); }
+.opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.ages .opt { padding: 8px 14px; border-radius: 999px; font-weight: 600; }
+.opt:has(input:checked) { border-color: var(--brand); background: var(--gold); color: var(--brand); }
+.days { display: flex; flex-direction: column; gap: 8px; }
+.days .opt { font-weight: 600; }
+.box { width: 22px; height: 22px; border-radius: 5px; border: 2px solid var(--muted); flex: none; display: flex; align-items: center; justify-content: center; font-size: 15px; color: transparent; }
+.opt:has(input:checked) .box { background: var(--brand); border-color: var(--brand); color: var(--gold); }
+.err { color: var(--bad); font-size: 0.9rem; margin-top: 6px; min-height: 0; }
+.err:empty { display: none; }
+button { font: inherit; font-weight: 700; font-size: 1rem; width: 100%; margin-top: 18px; padding: 12px; border: 1px solid #d9a50f; border-radius: 8px; background: var(--gold); color: var(--brand); cursor: pointer; }
+button:disabled { opacity: 0.65; cursor: progress; }
+.note { color: var(--muted); font-size: 0.9rem; margin-top: 10px; text-align: center; }
+.done h2 { margin: 0 0 8px; font-size: 1.2rem; }
+.done ul { margin: 8px 0 0; padding-left: 20px; }
+.link { background: none; border: 0; color: var(--ink); text-decoration: underline; font-weight: 600; width: auto; padding: 0; margin-top: 14px; }
+</style>
+</head>
+<body>
+<header class="mast"><div class="mast-in">
+  <img src="logo.png" alt="Parramatta Cheetahs">
+  <div><h1>Junior holiday comp</h1><p>Saturdays 9, 16 and 23 January</p></div>
+</div></header>
+<main>
+  <form id="f" novalidate>
+    <label class="f" for="name">Player name</label>
+    <input type="text" id="name" autocomplete="name" maxlength="60" placeholder="First and last name">
+    <div class="err" id="e-name"></div>
+
+    <label class="f" id="l-age">Age group</label>
+    <div class="ages" role="radiogroup" aria-labelledby="l-age" id="ages"></div>
+    <div class="err" id="e-age"></div>
+
+    <label class="f" id="l-days">Which Saturdays can you play? Pick any.</label>
+    <div class="days" role="group" aria-labelledby="l-days" id="days"></div>
+    <div class="err" id="e-days"></div>
+
+    <button type="submit" id="send">Send availability</button>
+    <div class="err" id="e-send"></div>
+    <p class="note">Already sent? Enter the same name to change the days.</p>
+  </form>
+  <div class="done" id="done" hidden></div>
+</main>
+<script>
+const API = "https://cheetahs-playhq-proxy.sathish-kswami.workers.dev/comp";
+const AGES = ["U10", "U11", "Girls U12", "U12", "U14"];
+const DAYS = [["2027-01-09", "Sat 9 January"], ["2027-01-16", "Sat 16 January"], ["2027-01-23", "Sat 23 January"]];
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+$("ages").innerHTML = AGES.map(a => '<label class="opt"><input type="radio" name="age" value="' + a + '">' + a + "</label>").join("");
+$("days").innerHTML = DAYS.map(([d, l]) => '<label class="opt"><input type="checkbox" name="day" value="' + d + '"><span class="box" aria-hidden="true">&#10003;</span>' + l + "</label>").join("");
+const clear = id => () => { $(id).textContent = ""; };
+$("name").addEventListener("input", clear("e-name"));
+$("ages").addEventListener("change", clear("e-age"));
+$("days").addEventListener("change", clear("e-days"));
+$("f").addEventListener("submit", async e => {
+  e.preventDefault();
+  const name = $("name").value.replace(/\s+/g, " ").trim();
+  const age = (document.querySelector("input[name=age]:checked") || {}).value;
+  const days = [...document.querySelectorAll("input[name=day]:checked")].map(x => x.value);
+  let ok = true;
+  if (name.length < 2 || !/[a-z]/i.test(name)) { $("e-name").textContent = "Enter the player's name."; ok = false; }
+  if (!age) { $("e-age").textContent = "Choose an age group."; ok = false; }
+  if (!days.length) { $("e-days").textContent = "Pick at least one Saturday."; ok = false; }
+  if (!ok) return;
+  const b = $("send"); b.disabled = true; b.textContent = "Sending…"; $("e-send").textContent = "";
+  try {
+    const r = await fetch(API + "/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, age, days }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "Could not send");
+    $("f").hidden = true;
+    $("done").hidden = false;
+    $("done").innerHTML = "<h2>" + (j.updated ? "Availability updated" : "Thanks, availability sent") + "</h2><div>" + esc(j.name) + " · " + esc(j.age) + "</div><ul>" +
+      DAYS.filter(([d]) => j.days.includes(d)).map(([, l]) => "<li>" + l + "</li>").join("") + '</ul><button type="button" class="link" id="again">Send for another player</button>';
+    $("again").addEventListener("click", () => { $("f").reset(); $("f").hidden = false; $("done").hidden = true; $("name").focus(); });
+  } catch (x) {
+    $("e-send").textContent = "Couldn't send that. Check your connection and try again.";
+  } finally { b.disabled = false; b.textContent = "Send availability"; }
+});
+</script>
+</body>
+</html>
