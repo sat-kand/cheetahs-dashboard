@@ -193,7 +193,7 @@ async function comp(request, env, path, cors) {
     if (!COMP_POOLS.includes(b.pool) || !Array.isArray(b.teams) || b.teams.length > 20) return json({ error: "Bad teams" }, 400, cors);
     const teams = b.teams.map((t, i) => ({ name: tidyName(t.name).slice(0, 40) || "Team " + (i + 1),
       ids: (Array.isArray(t.ids) ? t.ids : []).filter(x => typeof x === "string" && x.startsWith("p:")).slice(0, 60) }));
-    const rec = { teams, min: Math.max(1, Math.min(20, Number(b.min) || 7)), at: Date.now() };
+    const rec = { teams, at: Date.now() };
     await env.COMP.put("teams:" + b.pool, JSON.stringify(rec));
     return json({ ok: true, at: rec.at }, 200, cors);
   }
