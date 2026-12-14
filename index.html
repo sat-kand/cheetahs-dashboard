@@ -4208,8 +4208,8 @@ let milestonesLoaded = false;
 const HC_API = PHQ_PROXY_BASE + "/comp";
 const HC_SIGNUP_URL = "https://sat-kand.github.io/cheetahs-dashboard/holiday-comp.html";
 const HC_DAYS = [["2027-01-09", "9 Jan"], ["2027-01-16", "16 Jan"], ["2027-01-23", "23 Jan"]];
-const HC_POOLS = { A: { label: "U10, U11 and Girls U12", ages: ["U10", "U11", "Girls U12"] }, B: { label: "U12 and U14", ages: ["U12", "U14"] } };
-const HC_ALL_AGES = ["U10", "U11", "Girls U12", "U12", "U14"];
+const HC_POOLS = { A: { label: "U10, U11 and Girls U12", ages: ["U10", "U11", "Girls U12"] }, B: { label: "U12, U13 and U14", ages: ["U12", "U13", "U14"] } };
+const HC_ALL_AGES = ["U10", "U11", "Girls U12", "U12", "U13", "U14"];
 function hcGetPin() { try { return localStorage.getItem("hcPin") || ""; } catch (e) { return ""; } }
 function hcSetPin(v) { try { if (v) localStorage.setItem("hcPin", v); else localStorage.removeItem("hcPin"); } catch (e) { /* stays for this visit only */ } }
 const hc = { state: "idle", pin: hcGetPin(), data: null, pool: "A", work: { A: null, B: null }, err: "", arm: "" };
