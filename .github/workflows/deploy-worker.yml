@@ -17,6 +17,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The junior holiday comp keeps its sign-ups in a KV namespace. Find it (or make it the first time) and bind it
+      # as COMP, so its id never has to be written into this repo by hand.
+      - name: Bind holiday comp storage
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -e
+          API="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/storage/kv/namespaces"
+          ID=$(curl -fsS -H "Authorization: Bearer $CF_TOKEN" "$API?per_page=100" | jq -r '.result[] | select(.title=="cheetahs-holiday-comp") | .id' | head -1)
+          if [ -z "$ID" ]; then
+            ID=$(curl -fsS -X POST -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" -d '{"title":"cheetahs-holiday-comp"}' "$API" | jq -r '.result.id')
+          fi
+          test -n "$ID" && test "$ID" != "null"
+          printf '\n[[kv_namespaces]]\nbinding = "COMP"\nid = "%s"\n' "$ID" >> wrangler.toml
+
       - name: Deploy worker
         uses: cloudflare/wrangler-action@v3
         with:
