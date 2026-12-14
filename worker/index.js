@@ -116,7 +116,7 @@ export default {
    Stored in the COMP KV namespace (created by the deploy workflow). Each player is one key, "p:<name>", with the
    details kept in the key's metadata, so the coordinator's list is a single KV list call. Sending the same name again
    updates that player. The coordinator's PIN is kept only as a salted SHA-256 hash in KV - never in this repo. */
-const COMP_AGES = ["U10", "U11", "Girls U12", "U12", "U14"];
+const COMP_AGES = ["U10", "U11", "Girls U12", "U12", "U13", "U14"];
 const COMP_DAYS = ["2027-01-09", "2027-01-16", "2027-01-23"];
 const COMP_POOLS = ["A", "B"];
 
