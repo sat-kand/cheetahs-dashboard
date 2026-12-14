@@ -350,6 +350,50 @@ h1 { font-size: 1.55rem; line-height: 1.1; }
 .scx-note b { color: var(--ink); font-weight: 600; }
 .scx-msg { padding: 14px 12px; font-size: 0.85rem; color: var(--muted); }
 .scx-close { display: block; margin: 8px 12px 10px auto; font: inherit; font-size: 0.8rem; padding: 4px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); cursor: pointer; }
+/* junior holiday comp (coordinator) */
+#panel-comp .seg { align-self: flex-start; }
+.hc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; align-items: start; }
+.hc-lock { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; max-width: 360px; }
+.hc-lock label { display: block; font-weight: 600; margin-bottom: 6px; }
+.hc-row { display: flex; gap: 8px; }
+.hc-row input, .hc-add input[type=text], .hc-add select, .hc-ctl input, .hc-name { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); min-width: 0; }
+.hc-row input { flex: 1; }
+.hc-err { color: var(--bad); font-size: 0.88rem; margin-top: 6px; }
+.hc-err:empty { display: none; }
+.hc-link { margin: 0; font-size: 0.92rem; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hc-link a { color: var(--heading); font-weight: 600; }
+.hc-link .copy { padding: 4px 10px; font-size: 0.85rem; }
+.hc-tab { width: 100%; border-collapse: collapse; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.hc-tab th { text-align: right; font-weight: 600; color: var(--muted); padding: 6px 12px 4px; border-bottom: 1px solid var(--line); }
+.hc-tab td { text-align: right; padding: 5px 12px; border-bottom: 1px solid var(--line); }
+.hc-tab th:first-child, .hc-tab td:first-child { text-align: left; }
+.hc-tab tr.t td { font-weight: 700; }
+.hc-dots { display: flex; gap: 3px; flex: none; }
+.hc-dots b { width: 24px; height: 20px; border-radius: 4px; font-size: 0.72rem; font-weight: 500; display: flex; align-items: center; justify-content: center; background: var(--hover); color: var(--muted); opacity: 0.55; }
+.hc-dots b.y { background: var(--gold); color: var(--brand); font-weight: 700; opacity: 1; }
+.hc-x { flex: none; font: inherit; font-size: 0.85rem; min-width: 30px; height: 28px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--muted); cursor: pointer; }
+.hc-move { flex: none; font: inherit; font-size: 0.82rem; padding: 4px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); max-width: 96px; }
+.hc-add { padding: 10px 12px 12px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hc-add-h { width: 100%; font-weight: 600; font-size: 0.88rem; }
+.hc-add input[type=text] { flex: 1 1 160px; }
+.hc-add-days { display: flex; gap: 10px; font-size: 0.88rem; width: 100%; }
+.hc-teams { display: flex; flex-direction: column; gap: 12px; }
+.hc-ctl { display: flex; flex-wrap: wrap; gap: 14px; }
+.hc-ctl label { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 0.92rem; }
+.hc-ctl input { width: 64px; }
+.hc-hint { margin: 0; color: var(--muted); font-size: 0.88rem; }
+.hc-team { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--gold); border-radius: 8px; overflow: hidden; }
+.hc-team-h { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+.hc-name { flex: 1; font-weight: 700; }
+.hc-cnt { flex: none; color: var(--muted); font-size: 0.85rem; }
+.hc-days { display: flex; gap: 6px; padding: 0 12px 8px; }
+.hc-days span { flex: 1; text-align: center; font-size: 0.8rem; font-weight: 600; border-radius: 5px; padding: 3px 0; background: var(--hover); color: var(--ink); }
+.hc-days span.lo { background: #fde3e1; color: #8c1d18; }
+.hc-warn { color: var(--bad); font-size: 0.82rem; padding: 0 12px 8px; }
+.hc-loose { border-top-color: var(--line); }
+.hc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.hc-btn { font: inherit; font-size: 0.92rem; font-weight: 700; padding: 8px 18px; border: 1px solid #d9a50f; border-radius: 6px; background: var(--gold); color: var(--brand); cursor: pointer; align-self: flex-start; }
+.hc-btn:disabled { opacity: 0.65; cursor: progress; }
 #panel-milestones .toolbar .actions { margin-left: auto; }
 #panel-milestones .summary { background: none; border: 0; padding: 0; font-size: 0.88rem; color: var(--muted); text-wrap: pretty; }
 #panel-milestones .summary strong { color: var(--ink); }
@@ -390,6 +434,7 @@ h1 { font-size: 1.55rem; line-height: 1.1; }
       <button type="button" class="tab" role="tab" id="tab-hl" data-tab="hl" aria-controls="panel-hl" aria-selected="false">Highlights</button>
       <button type="button" class="tab" role="tab" id="tab-audit" data-tab="audit" aria-controls="panel-audit" aria-selected="false">Scorecard audit</button>
       <button type="button" class="tab" role="tab" id="tab-records" data-tab="records" aria-controls="panel-records" aria-selected="false">Records</button>
+      <button type="button" class="tab" role="tab" id="tab-comp" data-tab="comp" aria-controls="panel-comp" aria-selected="false">Holiday comp</button>
     </div>
   </nav>
 </header>
@@ -569,6 +614,15 @@ h1 { font-size: 1.55rem; line-height: 1.1; }
       <h2 id="h-records">Senior club records</h2>
       <div class="summary" id="rec-summary" hidden></div>
       <div class="grid rec-grid" id="rec-grid"></div>
+    </section>
+  </div>
+
+  <div class="panel" id="panel-comp" role="tabpanel" aria-labelledby="tab-comp" hidden>
+    <div class="toolbar" hidden><div class="actions"><button type="button" class="refresh" id="hc-refresh">Refresh</button></div></div>
+    <section class="block" aria-labelledby="h-hc">
+      <h2 id="h-hc">Junior holiday comp</h2>
+      <div class="summary" id="hc-summary"></div>
+      <div id="hc-body" class="block"></div>
     </section>
   </div>
 
@@ -4147,12 +4201,233 @@ document.querySelectorAll("#seg-records button").forEach(b => b.addEventListener
 /* ---- tabs: each tab loads once per page load (switching tabs back and forth never re-fetches); press
    its own Refresh button to pull fresh data ---- */
 let milestonesLoaded = false;
+/* ---- Junior holiday comp (Saturdays 9, 16 and 23 January): availability and teams ----
+   Parents send availability from holiday-comp.html; it is kept by the worker (see worker/index.js). This tab is the
+   coordinator's, behind a PIN that only the worker can check. Teams are the same for all three Saturdays, so a team
+   can hold more players than turn up on any one day; the per-day counts show who is short. */
+const HC_API = PHQ_PROXY_BASE + "/comp";
+const HC_SIGNUP_URL = "https://sat-kand.github.io/cheetahs-dashboard/holiday-comp.html";
+const HC_DAYS = [["2027-01-09", "9 Jan"], ["2027-01-16", "16 Jan"], ["2027-01-23", "23 Jan"]];
+const HC_POOLS = { A: { label: "U10, U11 and Girls U12", ages: ["U10", "U11", "Girls U12"] }, B: { label: "U12 and U14", ages: ["U12", "U14"] } };
+const HC_ALL_AGES = ["U10", "U11", "Girls U12", "U12", "U14"];
+function hcGetPin() { try { return localStorage.getItem("hcPin") || ""; } catch (e) { return ""; } }
+function hcSetPin(v) { try { if (v) localStorage.setItem("hcPin", v); else localStorage.removeItem("hcPin"); } catch (e) { /* stays for this visit only */ } }
+const hc = { state: "idle", pin: hcGetPin(), data: null, pool: "A", work: { A: null, B: null }, err: "", arm: "" };
+async function hcFetch(path, opts) {
+  const r = await fetch(HC_API + path, { ...(opts || {}), headers: { "Content-Type": "application/json", "X-Comp-Pin": hc.pin, ...((opts && opts.headers) || {}) }, cache: "no-store" });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || "failed"); e.status = r.status; e.body = j; throw e; }
+  return j;
+}
+function hcPoolPlayers(pool) {
+  const ages = HC_POOLS[pool].ages;
+  return (hc.data ? hc.data.players : []).filter(p => ages.includes(p.age))
+    .sort((a, b) => ages.indexOf(a.age) - ages.indexOf(b.age) || a.name.localeCompare(b.name));
+}
+/* the teams being worked on: the saved ones, less anyone who has since been removed or moved to the other pool */
+function hcWork(pool) {
+  if (!hc.work[pool]) {
+    const saved = hc.data && hc.data.teams && hc.data.teams[pool];
+    hc.work[pool] = saved ? { teams: saved.teams.map(t => ({ name: t.name, ids: t.ids.slice() })), min: saved.min, at: saved.at, dirty: false }
+      : { teams: [], min: 7, at: 0, dirty: false };
+  }
+  const ids = new Set(hcPoolPlayers(pool).map(p => p.id));
+  for (const t of hc.work[pool].teams) t.ids = t.ids.filter(id => ids.has(id));
+  return hc.work[pool];
+}
+function hcDayCounts(players) { return HC_DAYS.map(([d]) => players.filter(p => p.days.includes(d)).length); }
+/* Older age groups first, each shuffled, then each player goes to the team that is lightest on the days they can play,
+   then has fewest of their age group, then fewest players: every Saturday evens out and the ages mix. */
+function hcSplit(players, n) {
+  const order = HC_ALL_AGES.slice().reverse();
+  const list = players.map(p => ({ p, r: Math.random() })).sort((a, b) => order.indexOf(a.p.age) - order.indexOf(b.p.age) || b.p.days.length - a.p.days.length || a.r - b.r).map(x => x.p);
+  const teams = Array.from({ length: n }, (_, i) => ({ name: "Team " + (i + 1), ids: [], day: {}, age: {} }));
+  for (const p of list) {
+    let best = null, bestCost = Infinity;
+    for (const t of teams) {
+      const cost = p.days.reduce((s, d) => s + (t.day[d] || 0) * 10, 0) + (t.age[p.age] || 0) * 4 + t.ids.length + Math.random() * 0.1;
+      if (cost < bestCost) { bestCost = cost; best = t; }
+    }
+    best.ids.push(p.id);
+    for (const d of p.days) best.day[d] = (best.day[d] || 0) + 1;
+    best.age[p.age] = (best.age[p.age] || 0) + 1;
+  }
+  return teams.map(t => ({ name: t.name, ids: t.ids }));
+}
+function hcDots(p) { return '<span class="hc-dots">' + HC_DAYS.map(([d, l]) => '<b class="' + (p.days.includes(d) ? "y" : "") + '" title="' + l + '">' + l.split(" ")[0] + "</b>").join("") + "</span>"; }
+function hcMoveSelect(pool, id, current) {
+  const w = hcWork(pool);
+  return '<select class="hc-move" data-id="' + esc(id) + '" aria-label="Move player"><option value="">Move…</option>' +
+    w.teams.map((t, i) => i === current ? "" : '<option value="' + i + '">' + esc(t.name) + "</option>").join("") +
+    (current >= 0 ? '<option value="-1">Out of teams</option>' : "") + "</select>";
+}
+function renderHC() {
+  const sum = $("hc-summary"), body = $("hc-body");
+  if (!hc.pin || hc.state === "locked") {
+    sum.textContent = "For the junior coordinator. Enter the PIN to see availability and build teams.";
+    body.innerHTML = '<form class="hc-lock" id="hc-lock"><label for="hc-pin">Coordinator PIN</label><div class="hc-row"><input type="password" id="hc-pin" inputmode="numeric" autocomplete="current-password" maxlength="12"><button type="submit" class="hc-btn">Unlock</button></div>' +
+      '<div class="hc-err" id="hc-pin-err">' + esc(hc.err) + '</div></form><p class="hc-link">Sign-up link for parents: <a href="' + HC_SIGNUP_URL + '" target="_blank" rel="noopener">holiday-comp.html</a> <button type="button" class="copy hc-copylink">Copy link</button></p>';
+    $("hc-lock").addEventListener("submit", e => { e.preventDefault(); const v = $("hc-pin").value.trim(); if (!v) { $("hc-pin-err").textContent = "Enter the PIN."; return; } hc.pin = v; hc.err = ""; hcLoad(true); });
+    $("hc-pin").addEventListener("input", () => { $("hc-pin-err").textContent = ""; });
+    body.querySelector(".hc-copylink").addEventListener("click", e => hcCopy(HC_SIGNUP_URL, e.target, "Copy link"));
+    return;
+  }
+  if (!hc.data) { sum.textContent = hc.state === "error" ? "Could not load the sign-ups. Press Refresh to try again." : "Loading the sign-ups…"; body.innerHTML = ""; return; }
+  const pool = hc.pool, P = HC_POOLS[pool], players = hcPoolPlayers(pool), byId = new Map(players.map(p => [p.id, p])), w = hcWork(pool);
+  const all = hc.data.players, allDays = hcDayCounts(all);
+  sum.innerHTML = "<strong>" + plural(all.length, "player", "players") + "</strong> signed up: " + HC_DAYS.map(([, l], i) => allDays[i] + " on " + l).join(", ") + "." +
+    (hc.state === "error" ? '<span class="bad">Could not refresh, so this is from earlier. Press Refresh to try again.</span>' : "");
+  let h = '<p class="hc-link">Sign-up link for parents: <a href="' + HC_SIGNUP_URL + '" target="_blank" rel="noopener">holiday-comp.html</a> <button type="button" class="copy hc-copylink">Copy link</button> <button type="button" class="copy hc-lockbtn">Lock</button></p>';
+  h += '<div class="seg" role="group" aria-label="Pool">' + Object.keys(HC_POOLS).map(k => '<button type="button" data-pool="' + k + '" aria-pressed="' + (k === pool) + '">' + HC_POOLS[k].label + "</button>").join("") + "</div>";
+  /* availability */
+  const days = hcDayCounts(players);
+  h += '<div class="hc-grid"><section class="lst"><div class="lst-h">Availability · ' + esc(P.label) + '<span class="n">' + players.length + "</span></div>";
+  h += '<table class="hc-tab"><tr><th></th>' + HC_DAYS.map(([, l]) => "<th>" + l + "</th>").join("") + "</tr>";
+  for (const a of P.ages) { const ps = players.filter(p => p.age === a); h += "<tr><td>" + a + "</td>" + hcDayCounts(ps).map(n => "<td>" + n + "</td>").join("") + "</tr>"; }
+  h += '<tr class="t"><td>Total</td>' + days.map(n => "<td>" + n + "</td>").join("") + "</tr></table>";
+  if (!players.length) h += '<div class="lr empty-row">Nobody in this pool has signed up yet.</div>';
+  for (const p of players) h += '<div class="lr"><div class="who"><div class="nm">' + esc(p.name) + '</div><div class="sub2">' + esc(p.age) + "</div></div>" + hcDots(p) +
+    '<button type="button" class="hc-x" data-del="' + esc(p.id) + '" aria-label="Remove ' + esc(p.name) + '">' + (hc.arm === "del" + p.id ? "Remove?" : "&times;") + "</button></div>";
+  h += '<form class="hc-add" id="hc-add"><div class="hc-add-h">Add a player</div><input type="text" id="hc-add-name" placeholder="Player name" maxlength="60" aria-label="Player name">' +
+    '<select id="hc-add-age" aria-label="Age group">' + P.ages.map(a => "<option>" + a + "</option>").join("") + "</select>" +
+    '<div class="hc-add-days">' + HC_DAYS.map(([d, l]) => '<label><input type="checkbox" value="' + d + '" checked> ' + l + "</label>").join("") + '</div><button type="submit" class="copy">Add</button><div class="hc-err" id="hc-add-err"></div></form></section>';
+  /* teams */
+  const minDay = Math.min(...days), minIdx = days.indexOf(minDay), suggest = Math.max(1, Math.floor(minDay / (w.min || 1)));
+  const nTeams = w.teams.length || suggest;
+  h += '<section class="hc-teams"><div class="hc-ctl"><label>Min players each day <input type="number" id="hc-min" min="1" max="20" value="' + w.min + '"></label><label>Teams <input type="number" id="hc-n" min="1" max="20" value="' + nTeams + '"></label></div>';
+  h += '<p class="hc-hint">' + (players.length ? "Fewest available on one Saturday: " + minDay + " (" + HC_DAYS[minIdx][1] + "), so " + plural(suggest, "team", "teams") + " of at least " + w.min + " fit." : "Teams can be made once players sign up.") + "</p>";
+  if (players.length) h += '<button type="button" class="hc-btn" id="hc-split">' + (w.teams.length ? (hc.arm === "split" ? "Tap again to re-split (replaces these teams)" : "Re-split into " + plural(nTeams, "team", "teams")) : "Split " + players.length + " players into " + plural(nTeams, "team", "teams")) + "</button>";
+  const inTeam = new Set();
+  w.teams.forEach((t, i) => {
+    const ps = t.ids.map(id => byId.get(id)).filter(Boolean); ps.forEach(p => inTeam.add(p.id));
+    const dc = hcDayCounts(ps), short = dc.map(n => n < w.min);
+    h += '<div class="hc-team"><div class="hc-team-h"><input type="text" class="hc-name" data-t="' + i + '" value="' + esc(t.name) + '" aria-label="Team name" maxlength="40"><span class="hc-cnt">' + plural(ps.length, "player", "players") + "</span>" +
+      (ps.length ? "" : '<button type="button" class="hc-x" data-rmteam="' + i + '" aria-label="Remove empty team">&times;</button>') + "</div>";
+    h += '<div class="hc-days">' + HC_DAYS.map(([, l], k) => '<span class="' + (short[k] ? "lo" : "") + '">' + l + " · " + dc[k] + "</span>").join("") + "</div>";
+    if (short.some(Boolean)) h += '<div class="hc-warn">Short on ' + HC_DAYS.filter((_, k) => short[k]).map(x => x[1]).join(" and ") + ". Move in a player who's free that day.</div>";
+    for (const p of ps) h += '<div class="lr"><div class="who"><div class="nm">' + esc(p.name) + '</div><div class="sub2">' + esc(p.age) + "</div></div>" + hcDots(p) + hcMoveSelect(pool, p.id, i) + "</div>";
+    if (!ps.length) h += '<div class="lr empty-row">No players yet.</div>';
+    h += "</div>";
+  });
+  const loose = players.filter(p => !inTeam.has(p.id));
+  if (w.teams.length && loose.length) {
+    h += '<div class="hc-team hc-loose"><div class="hc-team-h"><b>Not in a team yet</b><span class="hc-cnt">' + loose.length + "</span></div>";
+    for (const p of loose) h += '<div class="lr"><div class="who"><div class="nm">' + esc(p.name) + '</div><div class="sub2">' + esc(p.age) + "</div></div>" + hcDots(p) + hcMoveSelect(pool, p.id, -1) + "</div>";
+    h += "</div>";
+  }
+  if (w.teams.length) {
+    h += '<div class="hc-actions"><button type="button" class="copy" id="hc-addteam">Add team</button><button type="button" class="copy" id="hc-wa">Copy for WhatsApp</button><button type="button" class="hc-btn" id="hc-save">Save teams</button></div>';
+    h += '<p class="hc-hint" id="hc-saved">' + (w.dirty ? "Unsaved changes." : w.at ? "Saved " + fmtDate(new Date(w.at).toISOString()) + "." : "") + "</p>";
+  }
+  h += "</section></div>";
+  body.innerHTML = h;
+  hcWire();
+}
+function hcCopy(text, btn, label) {
+  const done = () => { btn.textContent = "Copied"; setTimeout(() => { btn.textContent = label; }, 1500); };
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => {}); 
+}
+function hcWire() {
+  const body = $("hc-body"), pool = hc.pool, w = hcWork(pool);
+  const dirty = () => { w.dirty = true; renderHC(); };
+  body.querySelector(".hc-copylink").addEventListener("click", e => hcCopy(HC_SIGNUP_URL, e.target, "Copy link"));
+  body.querySelector(".hc-lockbtn").addEventListener("click", () => { hc.pin = ""; hcSetPin(""); hc.data = null; hc.work = { A: null, B: null }; hc.state = "locked"; renderHC(); });
+  body.querySelectorAll("[data-pool]").forEach(b => b.addEventListener("click", () => { hc.pool = b.dataset.pool; hc.arm = ""; renderHC(); }));
+  const min = $("hc-min"); if (min) min.addEventListener("change", () => { w.min = Math.max(1, Math.min(20, Number(min.value) || 1)); if (w.teams.length) w.dirty = true; renderHC(); });
+  const n = $("hc-n"); if (n) n.addEventListener("change", () => { hc.nPick = Math.max(1, Math.min(20, Number(n.value) || 1)); const b = $("hc-split"); if (b) b.textContent = (w.teams.length ? "Re-split into " : "Split " + hcPoolPlayers(pool).length + " players into ") + plural(hc.nPick, "team", "teams"); });
+  const sp = $("hc-split");
+  if (sp) sp.addEventListener("click", () => {
+    if (w.teams.length && hc.arm !== "split") { hc.arm = "split"; renderHC(); setTimeout(() => { if (hc.arm === "split") { hc.arm = ""; renderHC(); } }, 4000); return; }
+    hc.arm = "";
+    const count = Math.max(1, Math.min(20, Number($("hc-n").value) || 1));
+    w.teams = hcSplit(hcPoolPlayers(pool), count); dirty();
+  });
+  body.querySelectorAll(".hc-move").forEach(s => s.addEventListener("change", () => {
+    if (s.value === "") return;
+    const id = s.dataset.id, to = Number(s.value);
+    w.teams.forEach(t => { t.ids = t.ids.filter(x => x !== id); });
+    if (to >= 0) w.teams[to].ids.push(id);
+    dirty();
+  }));
+  body.querySelectorAll(".hc-name").forEach(inp => inp.addEventListener("change", () => { w.teams[Number(inp.dataset.t)].name = inp.value.trim() || "Team " + (Number(inp.dataset.t) + 1); dirty(); }));
+  body.querySelectorAll("[data-rmteam]").forEach(b => b.addEventListener("click", () => { w.teams.splice(Number(b.dataset.rmteam), 1); dirty(); }));
+  const at = $("hc-addteam"); if (at) at.addEventListener("click", () => { w.teams.push({ name: "Team " + (w.teams.length + 1), ids: [] }); dirty(); });
+  const wa = $("hc-wa"); if (wa) wa.addEventListener("click", () => hcCopy(hcText(pool), wa, "Copy for WhatsApp"));
+  const sv = $("hc-save");
+  if (sv) sv.addEventListener("click", async () => {
+    sv.disabled = true; sv.textContent = "Saving…";
+    try {
+      const j = await hcFetch("/teams", { method: "PUT", body: JSON.stringify({ pool, min: w.min, teams: w.teams }) });
+      w.dirty = false; w.at = j.at;
+      if (hc.data) hc.data.teams[pool] = { teams: w.teams.map(t => ({ name: t.name, ids: t.ids.slice() })), min: w.min, at: j.at };
+      renderHC();
+    } catch (e) { if (e.status === 401) return hcLocked(); sv.disabled = false; sv.textContent = "Save teams"; $("hc-saved").innerHTML = '<span class="bad">Could not save. Try again.</span>'; }
+  });
+  body.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", async () => {
+    const id = b.dataset.del;
+    if (hc.arm !== "del" + id) { hc.arm = "del" + id; renderHC(); setTimeout(() => { if (hc.arm === "del" + id) { hc.arm = ""; renderHC(); } }, 4000); return; }
+    hc.arm = ""; b.disabled = true;
+    try { await hcFetch("/player?id=" + encodeURIComponent(id), { method: "DELETE" }); hc.data.players = hc.data.players.filter(p => p.id !== id); renderHC(); }
+    catch (e) { if (e.status === 401) return hcLocked(); b.disabled = false; }
+  }));
+  const add = $("hc-add");
+  add.addEventListener("submit", async e => {
+    e.preventDefault();
+    const name = $("hc-add-name").value.replace(/\s+/g, " ").trim(), age = $("hc-add-age").value, days = [...add.querySelectorAll("input[type=checkbox]:checked")].map(x => x.value);
+    const err = $("hc-add-err");
+    if (name.length < 2) { err.textContent = "Enter the player's name."; return; }
+    if (!days.length) { err.textContent = "Pick at least one Saturday."; return; }
+    err.textContent = "";
+    try {
+      const j = await hcFetch("/signup", { method: "POST", body: JSON.stringify({ name, age, days }) });
+      const id = "p:" + j.name.toLowerCase();
+      hc.data.players = hc.data.players.filter(p => p.id !== id).concat({ id, name: j.name, age: j.age, days: j.days, at: Date.now() });
+      renderHC();
+    } catch (x) { err.textContent = "Couldn't add that player. Try again."; }
+  });
+  $("hc-add-name").addEventListener("input", () => { $("hc-add-err").textContent = ""; });
+}
+function hcText(pool) {
+  const w = hcWork(pool), byId = new Map(hcPoolPlayers(pool).map(p => [p.id, p]));
+  const out = ["Parramatta Cheetahs junior holiday comp - " + HC_POOLS[pool].label, ""];
+  for (const t of w.teams) {
+    const ps = t.ids.map(id => byId.get(id)).filter(Boolean), dc = hcDayCounts(ps);
+    out.push(t.name + " (" + HC_DAYS.map(([, l], k) => l + ": " + dc[k]).join(", ") + ")");
+    ps.forEach((p, i) => out.push((i + 1) + ". " + p.name + " (" + p.age + ") - " + HC_DAYS.filter(([d]) => p.days.includes(d)).map(([, l]) => l.split(" ")[0]).join(", ") + " Jan"));
+    out.push("");
+  }
+  return out.join("\n").trim();
+}
+function hcLocked() { hc.pin = ""; hcSetPin(""); hc.data = null; hc.work = { A: null, B: null }; hc.state = "locked"; hc.err = "That PIN didn't work. Try again."; renderHC(); }
+async function hcLoad(fromUnlock) {
+  if (!hc.pin) { hc.state = "locked"; renderHC(); return; }
+  const btn = $("hc-refresh");
+  btn.disabled = true; hc.state = "loading"; renderHC();
+  try {
+    let data;
+    try { data = await hcFetch("/data"); }
+    catch (e) {
+      /* the very first unlock sets the coordinator PIN (the worker only accepts the club's) */
+      if (!(e.status === 401 && e.body && e.body.setup && fromUnlock)) throw e;
+      await hcFetch("/pin-setup", { method: "POST", body: JSON.stringify({ pin: hc.pin }) });
+      data = await hcFetch("/data");
+    }
+    hc.data = data; hc.state = "ok"; hcSetPin(hc.pin);
+    for (const k of Object.keys(HC_POOLS)) if (hc.work[k] && !hc.work[k].dirty) hc.work[k] = null; /* reload saved teams unless mid-edit */
+  } catch (e) {
+    if (e.status === 401) { btn.disabled = false; return hcLocked(); }
+    hc.state = "error";
+  }
+  btn.disabled = false;
+  renderHC();
+}
+$("hc-refresh").addEventListener("click", () => hcLoad(false));
 function showTab(name, updateHash) {
   for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.tab === name));
   const on = document.querySelector('.tab[data-tab="' + name + '"]'), bar = document.querySelector(".tabs");
   if (on && bar) { const l = on.offsetLeft - bar.offsetLeft, r = l + on.offsetWidth; if (l < bar.scrollLeft || r > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = l - 16; }
-  for (const n of ["milestones", "xii", "hl", "audit", "scores", "jscores", "records"]) $("panel-" + n).hidden = name !== n;
-  if (updateHash) history.replaceState(null, "", name === "xii" ? "#club-xii" : name === "hl" ? "#highlights" : name === "audit" ? "#audit" : name === "scores" ? "#scores" : name === "jscores" ? "#junior-scores" : name === "milestones" ? "#milestones" : name === "records" ? "#records" : location.pathname + location.search);
+  for (const n of ["milestones", "xii", "hl", "audit", "scores", "jscores", "records", "comp"]) $("panel-" + n).hidden = name !== n;
+  if (updateHash) history.replaceState(null, "", name === "xii" ? "#club-xii" : name === "hl" ? "#highlights" : name === "audit" ? "#audit" : name === "scores" ? "#scores" : name === "jscores" ? "#junior-scores" : name === "milestones" ? "#milestones" : name === "records" ? "#records" : name === "comp" ? "#holiday-comp" : location.pathname + location.search);
   if (name === "xii") { if (xii.state === "idle") return loadXII(); }
   else if (name === "hl") { if (hl.state === "idle") return loadHL(); }
   else if (name === "audit") { if (auditViews[auditView].state === "idle") return loadAudit(); }
@@ -4160,6 +4435,7 @@ function showTab(name, updateHash) {
   else if (name === "jscores") { if (juniorScores.get().state === "idle") return juniorScores.load(); }
   else if (name === "records") { if (recViews[recView].state === "idle") return loadRecords(); }
   else if (name === "milestones" && !milestonesLoaded) { milestonesLoaded = true; refresh(); }
+  else if (name === "comp") { if (hc.state === "idle") return hcLoad(false); }
 }
 document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => showTab(t.dataset.tab, true)));
 document.querySelector(".tabs").addEventListener("keydown", e => {
@@ -4229,7 +4505,7 @@ async function preloadTabs() {
   ];
   for (const step of steps) { try { await step(); } catch (e) { /* a tab that fails shows its own error when opened */ } }
 }
-Promise.resolve(showTab(location.hash === "#club-xii" ? "xii" : location.hash === "#highlights" ? "hl" : location.hash === "#audit" ? "audit" : location.hash === "#scores" ? "scores" : location.hash === "#junior-scores" ? "jscores" : location.hash === "#milestones" ? "milestones" : location.hash === "#records" ? "records" : "scores", false)).catch(() => {}).finally(() => setTimeout(preloadTabs, 200));
+Promise.resolve(showTab(location.hash === "#club-xii" ? "xii" : location.hash === "#highlights" ? "hl" : location.hash === "#audit" ? "audit" : location.hash === "#scores" ? "scores" : location.hash === "#junior-scores" ? "jscores" : location.hash === "#milestones" ? "milestones" : location.hash === "#records" ? "records" : location.hash === "#holiday-comp" ? "comp" : "scores", false)).catch(() => {}).finally(() => setTimeout(preloadTabs, 200));
 </script>
 </body>
 </html>

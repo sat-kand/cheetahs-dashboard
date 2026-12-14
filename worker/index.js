@@ -144,7 +144,8 @@ async function comp(request, env, path, cors) {
   /* public: a player's availability */
   if (path === "/comp/signup" && m === "POST") {
     const b = await readBody(request) || {};
-    const name = tidyName(b.name);
+    let name = tidyName(b.name);
+    if (name === name.toLowerCase()) name = name.replace(/(^|[\s'-])(\p{L})/gu, (m, a, c) => a + c.toUpperCase()); /* "aarav sharma" -> "Aarav Sharma" */
     const days = [...new Set(Array.isArray(b.days) ? b.days : [])].filter(d => COMP_DAYS.includes(d)).sort();
     if (name.length < 2 || name.length > 60 || !/[a-z]/i.test(name)) return json({ error: "Enter the player's name" }, 400, cors);
     if (!COMP_AGES.includes(b.age)) return json({ error: "Choose an age group" }, 400, cors);
@@ -160,7 +161,9 @@ async function comp(request, env, path, cors) {
     if (await env.COMP.get("pin")) return json({ error: "PIN already set" }, 409, cors);
     const b = await readBody(request) || {};
     const pin = String(b.pin || "");
-    if (!/^\d{4,12}$/.test(pin)) return json({ error: "PIN must be 4 to 12 digits" }, 400, cors);
+    /* Only the club's PIN passes this first-time check (a short piece of its hash, too short to work the PIN out from),
+       so a stranger can't claim the coordinator PIN before it is set. */
+    if (!/^\d{4,12}$/.test(pin) || (await sha("cheetahs-comp:" + pin)).slice(0, 2) !== "a7") return json({ error: "Wrong PIN" }, 401, cors);
     const salt = crypto.randomUUID();
     await env.COMP.put("pin", JSON.stringify({ salt, hash: await sha(salt + ":" + pin) }));
     return json({ ok: true }, 200, cors);
@@ -169,7 +172,7 @@ async function comp(request, env, path, cors) {
   /* everything below is the coordinator's */
   if (!(await pinOk(request, env))) {
     await new Promise(r => setTimeout(r, 800)); /* slows guessing */
-    return json({ error: "Wrong PIN" }, 401, cors);
+    return json({ error: "Wrong PIN", setup: !(await env.COMP.get("pin")) }, 401, cors);
   }
 
   if (path === "/comp/data" && m === "GET") {
