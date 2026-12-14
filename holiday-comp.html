@@ -62,9 +62,9 @@ button:disabled { opacity: 0.65; cursor: progress; }
     <div class="days" role="group" aria-labelledby="l-days" id="days"></div>
     <div class="err" id="e-days"></div>
 
-    <button type="submit" id="send">Send availability</button>
+    <button type="submit" id="send">Submit availability</button>
     <div class="err" id="e-send"></div>
-    <p class="note">Already sent? Enter the same name to change the days.</p>
+    <p class="note">Already submitted? Enter the same name to change the days.</p>
   </form>
   <div class="done" id="done" hidden></div>
 </main>
@@ -90,19 +90,19 @@ $("f").addEventListener("submit", async e => {
   if (!age) { $("e-age").textContent = "Choose an age group."; ok = false; }
   if (!days.length) { $("e-days").textContent = "Pick at least one Saturday."; ok = false; }
   if (!ok) return;
-  const b = $("send"); b.disabled = true; b.textContent = "Sending…"; $("e-send").textContent = "";
+  const b = $("send"); b.disabled = true; b.textContent = "Submitting…"; $("e-send").textContent = "";
   try {
     const r = await fetch(API + "/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, age, days }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || "Could not send");
     $("f").hidden = true;
     $("done").hidden = false;
-    $("done").innerHTML = "<h2>" + (j.updated ? "Availability updated" : "Thanks, availability sent") + "</h2><div>" + esc(j.name) + " · " + esc(j.age) + "</div><ul>" +
-      DAYS.filter(([d]) => j.days.includes(d)).map(([, l]) => "<li>" + l + "</li>").join("") + '</ul><button type="button" class="link" id="again">Send for another player</button>';
+    $("done").innerHTML = "<h2>" + (j.updated ? "Availability updated" : "Thanks, availability submitted") + "</h2><div>" + esc(j.name) + " · " + esc(j.age) + "</div><ul>" +
+      DAYS.filter(([d]) => j.days.includes(d)).map(([, l]) => "<li>" + l + "</li>").join("") + '</ul><button type="button" class="link" id="again">Submit for another player</button>';
     $("again").addEventListener("click", () => { $("f").reset(); $("f").hidden = false; $("done").hidden = true; $("name").focus(); });
   } catch (x) {
-    $("e-send").textContent = "Couldn't send that. Check your connection and try again.";
-  } finally { b.disabled = false; b.textContent = "Send availability"; }
+    $("e-send").textContent = "Couldn't submit that. Check your connection and try again.";
+  } finally { b.disabled = false; b.textContent = "Submit availability"; }
 });
 </script>
 </body>
