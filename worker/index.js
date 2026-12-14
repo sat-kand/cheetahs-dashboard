@@ -46,8 +46,8 @@ function corsHeaders(origin) {
   const allow = ALLOWED_ORIGINS.has(origin) ? origin : "";
   return {
     "Access-Control-Allow-Origin": allow || "null",
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, X-Comp-Pin",
     "Vary": "Origin",
   };
 }
@@ -60,6 +60,9 @@ export default {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: cors });
     }
+
+    const path = new URL(request.url).pathname;
+    if (path.startsWith("/comp/")) return comp(request, env, path, cors);
 
     if (request.method !== "GET") {
       return new Response(JSON.stringify({ error: "Method not allowed" }), {
@@ -108,3 +111,97 @@ export default {
     });
   },
 };
+
+/* ---- Junior holiday comp: availability sign-ups and the coordinator's teams ----
+   Stored in the COMP KV namespace (created by the deploy workflow). Each player is one key, "p:<name>", with the
+   details kept in the key's metadata, so the coordinator's list is a single KV list call. Sending the same name again
+   updates that player. The coordinator's PIN is kept only as a salted SHA-256 hash in KV - never in this repo. */
+const COMP_AGES = ["U10", "U11", "Girls U12", "U12", "U14"];
+const COMP_DAYS = ["2027-01-09", "2027-01-16", "2027-01-23"];
+const COMP_POOLS = ["A", "B"];
+
+function json(body, status, cors) {
+  return new Response(JSON.stringify(body), { status: status || 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors } });
+}
+function tidyName(n) { return String(n || "").replace(/\s+/g, " ").trim(); }
+function nameKey(n) { return "p:" + tidyName(n).toLowerCase(); }
+async function sha(text) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+async function pinOk(request, env) {
+  const pin = request.headers.get("X-Comp-Pin") || "";
+  const rec = await env.COMP.get("pin", "json");
+  if (!rec || !pin) return false;
+  return (await sha(rec.salt + ":" + pin)) === rec.hash;
+}
+async function readBody(request) { try { return await request.json(); } catch (e) { return null; } }
+
+async function comp(request, env, path, cors) {
+  if (!env.COMP) return json({ error: "Storage is not set up" }, 500, cors);
+  const m = request.method;
+
+  /* public: a player's availability */
+  if (path === "/comp/signup" && m === "POST") {
+    const b = await readBody(request) || {};
+    const name = tidyName(b.name);
+    const days = [...new Set(Array.isArray(b.days) ? b.days : [])].filter(d => COMP_DAYS.includes(d)).sort();
+    if (name.length < 2 || name.length > 60 || !/[a-z]/i.test(name)) return json({ error: "Enter the player's name" }, 400, cors);
+    if (!COMP_AGES.includes(b.age)) return json({ error: "Choose an age group" }, 400, cors);
+    if (!days.length) return json({ error: "Choose at least one day" }, 400, cors);
+    const key = nameKey(name);
+    const had = await env.COMP.getWithMetadata(key);
+    await env.COMP.put(key, "1", { metadata: { n: name, a: b.age, d: days, t: Date.now() } });
+    return json({ ok: true, updated: !!(had && had.value), name, age: b.age, days }, 200, cors);
+  }
+
+  /* one-time: set the coordinator PIN, only while none is set */
+  if (path === "/comp/pin-setup" && m === "POST") {
+    if (await env.COMP.get("pin")) return json({ error: "PIN already set" }, 409, cors);
+    const b = await readBody(request) || {};
+    const pin = String(b.pin || "");
+    if (!/^\d{4,12}$/.test(pin)) return json({ error: "PIN must be 4 to 12 digits" }, 400, cors);
+    const salt = crypto.randomUUID();
+    await env.COMP.put("pin", JSON.stringify({ salt, hash: await sha(salt + ":" + pin) }));
+    return json({ ok: true }, 200, cors);
+  }
+
+  /* everything below is the coordinator's */
+  if (!(await pinOk(request, env))) {
+    await new Promise(r => setTimeout(r, 800)); /* slows guessing */
+    return json({ error: "Wrong PIN" }, 401, cors);
+  }
+
+  if (path === "/comp/data" && m === "GET") {
+    const players = [];
+    let cursor;
+    do {
+      const page = await env.COMP.list({ prefix: "p:", cursor });
+      for (const k of page.keys) if (k.metadata) players.push({ id: k.name, name: k.metadata.n, age: k.metadata.a, days: k.metadata.d || [], at: k.metadata.t || 0 });
+      cursor = page.list_complete ? null : page.cursor;
+    } while (cursor);
+    const teams = {};
+    for (const p of COMP_POOLS) teams[p] = await env.COMP.get("teams:" + p, "json");
+    return json({ players, teams, ages: COMP_AGES, days: COMP_DAYS }, 200, cors);
+  }
+
+  if (path === "/comp/teams" && m === "PUT") {
+    const b = await readBody(request) || {};
+    if (!COMP_POOLS.includes(b.pool) || !Array.isArray(b.teams) || b.teams.length > 20) return json({ error: "Bad teams" }, 400, cors);
+    const teams = b.teams.map((t, i) => ({ name: tidyName(t.name).slice(0, 40) || "Team " + (i + 1),
+      ids: (Array.isArray(t.ids) ? t.ids : []).filter(x => typeof x === "string" && x.startsWith("p:")).slice(0, 60) }));
+    const rec = { teams, min: Math.max(1, Math.min(20, Number(b.min) || 7)), at: Date.now() };
+    await env.COMP.put("teams:" + b.pool, JSON.stringify(rec));
+    return json({ ok: true, at: rec.at }, 200, cors);
+  }
+
+  if (path === "/comp/player" && m === "DELETE") {
+    const id = new URL(request.url).searchParams.get("id") || "";
+    if (!id.startsWith("p:")) return json({ error: "Bad player" }, 400, cors);
+    await env.COMP.delete(id);
+    return json({ ok: true }, 200, cors);
+  }
+
+  if (path === "/comp/check" && m === "GET") return json({ ok: true }, 200, cors);
+  return json({ error: "Not a recognised endpoint" }, 404, cors);
+}
