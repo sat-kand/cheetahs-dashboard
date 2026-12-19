@@ -4214,7 +4214,7 @@ let milestonesLoaded = false;
    coordinator's, behind a PIN that only the worker can check. Teams are the same for all three Saturdays, so a team
    can hold more players than turn up on any one day; the per-day counts show who is short. */
 const HC_API = PHQ_PROXY_BASE + "/comp";
-const HC_SIGNUP_URL = "https://sat-kand.github.io/cheetahs-dashboard/holiday-comp.html";
+const HC_SIGNUP_URL = new URL("holiday-comp.html", location.href).href; // same address the dashboard is served from
 const HC_DAYS = [["2027-01-09", "9 Jan"], ["2027-01-16", "16 Jan"], ["2027-01-23", "23 Jan"]];
 const HC_POOLS = { A: { label: "U10, U11 and Girls U12", ages: ["U10", "U11", "Girls U12"] }, B: { label: "U12, U13 and U14", ages: ["U12", "U13", "U14"] } };
 const HC_ALL_AGES = ["U10", "U11", "Girls U12", "U12", "U13", "U14"];
