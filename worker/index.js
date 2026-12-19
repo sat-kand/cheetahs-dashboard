@@ -40,6 +40,7 @@ const ALLOWED = [
 // origins here too (e.g. "http://localhost:8080") while testing.
 const ALLOWED_ORIGINS = new Set([
   "https://sat-kand.github.io",
+  "https://cheetahs-dashboard.pages.dev",
 ]);
 
 function corsHeaders(origin) {
