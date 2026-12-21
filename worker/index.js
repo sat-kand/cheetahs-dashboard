@@ -41,6 +41,7 @@ const ALLOWED = [
 const ALLOWED_ORIGINS = new Set([
   "https://sat-kand.github.io",
   "https://cheetahs-dashboard.pages.dev",
+  "https://dashboard.parramattacheetahs.com.au",
 ]);
 
 function corsHeaders(origin) {
