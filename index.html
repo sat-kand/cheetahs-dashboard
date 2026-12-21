@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Parramatta Cheetahs Cricket Club Dashboard</title>
+<title>Parramatta Cheetahs Cricket Club</title>
 <meta name="theme-color" content="#452403">
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -78,6 +78,8 @@ body {
 .masthead { background: var(--brand); border-bottom: 5px solid var(--gold); }
 .masthead-in { max-width: 1180px; margin: 0 auto; padding: 14px 16px; display: flex; align-items: center; gap: 18px; }
 .logo { height: 96px; width: auto; flex: none; display: block; }
+.masthead a.home { color: inherit; text-decoration: none; display: block; flex: none; }
+.masthead h1 a.home { display: inline; flex: initial; }
 .masthead-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 16px 48px; display: flex; flex-direction: column; gap: 28px; }
 h1 {
@@ -418,9 +420,9 @@ h1 { font-size: 1.55rem; line-height: 1.1; }
 <body>
 <header class="masthead">
   <div class="masthead-in">
-    <img class="logo" src="logo.png" width="96" height="97" alt="Parramatta Cheetahs Cricket Club crest">
+    <a class="home" href="https://parramattacheetahs.com.au/" aria-label="Parramatta Cheetahs Cricket Club website"><img class="logo" src="logo.png" width="96" height="97" alt="Parramatta Cheetahs Cricket Club crest"></a>
     <div class="masthead-text">
-      <h1>Parramatta Cheetahs Cricket Club Dashboard</h1>
+      <h1><a class="home" href="https://parramattacheetahs.com.au/">Parramatta Cheetahs Cricket Club</a></h1>
       <p class="sub"><span id="status"></span></p>
     </div>
     <button type="button" class="hd-refresh" id="hd-refresh" aria-label="Refresh this page's data"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Refresh</span></button>
