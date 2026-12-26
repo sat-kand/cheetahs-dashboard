@@ -4486,7 +4486,7 @@ async function hcLoad(fromUnlock) {
 }
 $("hc-refresh").addEventListener("click", () => hcLoad(false));
 /* ---- Statistician: milestone post (1,254 x 1,254 PNG) ----
-   Drawn on a canvas over statistician/bg.webp, which already holds the "Milestone" script, the leopard and the stadium.
+   Drawn on a canvas over statistician/bg-clean.webp (leopard and stadium) with the "Milestone" script from statistician/milestone.webp beside the sponsor logo.
    The player photo has its background removed in the browser (imgly, on the user's own device, no server and no cost),
    then is trimmed to the person and placed bottom-right. Nothing is uploaded or saved. Everything here loads only when
    the tab is first opened, so the other tabs stay as fast as before. */
@@ -4510,9 +4510,9 @@ const st = { assets: null, photo: null, outline: null, token: 0, raf: 0, wired: 
 function stImg(url) { return new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(im); im.onerror = bad; im.src = url; }); }
 function stFont(name, url) { return new FontFace(name, "url(" + url + ")").load().then(f => { document.fonts.add(f); }); }
 function stLoadAssets() {
-  if (!st.assets) st.assets = Promise.all([stImg("statistician/bg.webp"), stImg("statistician/finchos.png"), stImg("logo.png"),
+  if (!st.assets) st.assets = Promise.all([stImg("statistician/bg-clean.webp"), stImg("statistician/finchos.png"), stImg("logo.png"), stImg("statistician/milestone.webp"),
     stFont("TeamCond", "statistician/TeamCond.woff2"), stFont("TeamSans", "statistician/TeamSans.woff2")])
-    .then(([bg, sponsor, crest]) => ({ bg, sponsor, crest })).catch(e => { st.assets = null; throw e; });
+    .then(([bg, sponsor, crest, title]) => ({ bg, sponsor, crest, title })).catch(e => { st.assets = null; throw e; });
   return st.assets;
 }
 /* Stretch a line of text to exactly w x h (the template's own look: condensed, slightly slanted, with a thick edge). */
@@ -4555,6 +4555,7 @@ function stDraw(a, v) {
   const cv = $("st-canvas"), c = cv.getContext("2d");
   c.setTransform(cv.width / 1254, 0, 0, cv.height / 1254, 0, 0); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
   c.drawImage(a.bg, 0, 0, 1254, 1254);
+  c.drawImage(a.title, 452, 26, 390, 390 * a.title.height / a.title.width);
   if (st.photo) {
     const p = st.photo, k = Math.min(660 / p.width, 1160 / p.height) * v.z, dw = p.width * k, dh = p.height * k, dx = 953 - dw / 2 + v.x, dy = 1254 - dh + v.y;
     for (let i = 0; i < 16; i++) { const an = i * Math.PI / 8; c.drawImage(st.outline, dx + Math.cos(an) * 4, dy + Math.sin(an) * 4, dw, dh); }
@@ -4611,12 +4612,15 @@ async function stPhoto(file) {
   let bmp;
   try { bmp = await createImageBitmap(file); } catch (e) { stMsg("That file couldn't be read. Choose a JPG, PNG or WebP photo."); return; }
   const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
-  const src = document.createElement("canvas"); src.width = w; src.height = h; src.getContext("2d").drawImage(bmp, 0, 0, w, h); bmp.close && bmp.close();
+  const src = document.createElement("canvas"); src.width = w; src.height = h; src.getContext("2d").drawImage(bmp, 0, 0, w, h);
+  /* The model only sees the small copy; the picture itself stays at up to 3,200 px so the final cut-out is sharp. */
+  const kf = Math.min(1, 3200 / Math.max(bmp.width, bmp.height)), fw = Math.round(bmp.width * kf), fh = Math.round(bmp.height * kf);
+  const full = document.createElement("canvas"); full.width = fw; full.height = fh; full.getContext("2d").drawImage(bmp, 0, 0, fw, fh); bmp.close && bmp.close();
   const px = src.getContext("2d").getImageData(0, 0, w, h).data; let clear = 0;
   for (let i = 3; i < px.length; i += 4 * 97) if (px[i] < 32) clear++;
   let cut = src;
   if (clear < 5) {
-    $("st-dl").disabled = true; stMsg("Removing the background. The first photo downloads the model (about 40 MB), so it takes longer.");
+    $("st-dl").disabled = true; stMsg("Removing the background. The first photo downloads the model (about 80 MB), so it takes longer.");
     try {
       const mod = await import(ST_RM_URL), remove = mod.removeBackground || mod.default;
       const blob = await new Promise(ok => src.toBlob(ok, "image/png"));
@@ -4633,8 +4637,14 @@ async function stPhoto(file) {
   const d = stRefine(cut); let x0 = cut.width, y0 = cut.height, x1 = -1, y1 = -1;
   for (let yy = 0; yy < cut.height; yy++) for (let xx = 0; xx < cut.width; xx++) if (d[(yy * cut.width + xx) * 4 + 3] > 40) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
   if (x1 < 0) { $("st-dl").disabled = false; stMsg("No person was found in that photo. Try another one."); return; }
-  const t = document.createElement("canvas"); t.width = x1 - x0 + 1; t.height = y1 - y0 + 1; t.getContext("2d").drawImage(cut, -x0, -y0);
-  const o = document.createElement("canvas"); o.width = t.width; o.height = t.height; const g = o.getContext("2d"); g.drawImage(t, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = "#ffcf43"; g.fillRect(0, 0, o.width, o.height);
+  /* Put the small mask over the full-size picture, trim to the person, and keep at most 2,000 px tall (more is wasted on a 1,254 px post). */
+  const fx = fw / cut.width, fy = fh / cut.height, big = document.createElement("canvas"); big.width = fw; big.height = fh;
+  const bg = big.getContext("2d"); bg.drawImage(full, 0, 0); bg.globalCompositeOperation = "destination-in"; bg.imageSmoothingQuality = "high"; bg.drawImage(cut, 0, 0, fw, fh);
+  const sx = Math.floor(x0 * fx), sy = Math.floor(y0 * fy), sw = Math.min(fw - sx, Math.ceil((x1 - x0 + 1) * fx)), sh = Math.min(fh - sy, Math.ceil((y1 - y0 + 1) * fy));
+  const ks = Math.min(1, 2000 / sh), t = document.createElement("canvas"); t.width = Math.round(sw * ks); t.height = Math.round(sh * ks);
+  const tg = t.getContext("2d"); tg.imageSmoothingQuality = "high"; tg.drawImage(big, sx, sy, sw, sh, 0, 0, t.width, t.height);
+  const os = Math.min(1, 700 / t.height), o = document.createElement("canvas"); o.width = Math.round(t.width * os); o.height = Math.round(t.height * os);
+  const g = o.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(t, 0, 0, o.width, o.height); g.globalCompositeOperation = "source-in"; g.fillStyle = "#ffcf43"; g.fillRect(0, 0, o.width, o.height);
   st.photo = t; st.outline = o; $("st-z").value = 100; $("st-x").value = 0; $("st-y").value = 0; $("st-dl").disabled = false; stMsg("");
   stRedraw();
 }
