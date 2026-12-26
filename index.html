@@ -4579,6 +4579,32 @@ function stRedraw() {
 }
 function stMsg(t) { $("st-msg").textContent = t; }
 /* The photo is shrunk first (the model works at 1,024 px anyway, so this only saves time), cut out, then trimmed to the person. */
+/* Crisper edges (the model's soft fringe looks messy on a dark poster) and only the main person kept: any separate
+   blob smaller than a tenth of the biggest one (a bystander's arm, a stray patch of background) is dropped. */
+function stRefine(cut) {
+  const w = cut.width, h = cut.height, c = cut.getContext("2d"), im = c.getImageData(0, 0, w, h), d = im.data, n = w * h;
+  for (let i = 3; i < d.length; i += 4) { const t = Math.min(1, Math.max(0, (d[i] / 255 - 0.3) / 0.4)); d[i] = Math.round(t * t * (3 - 2 * t) * 255); }
+  const lab = new Int32Array(n), queue = new Int32Array(n), sizes = [0]; let next = 0;
+  for (let s0 = 0; s0 < n; s0++) {
+    if (lab[s0] || d[s0 * 4 + 3] < 128) continue;
+    next++; let head = 0, tail = 0; queue[tail++] = s0; lab[s0] = next; let size = 0;
+    while (head < tail) {
+      const p = queue[head++], x = p % w; size++;
+      if (x > 0 && !lab[p - 1] && d[(p - 1) * 4 + 3] >= 128) { lab[p - 1] = next; queue[tail++] = p - 1; }
+      if (x < w - 1 && !lab[p + 1] && d[(p + 1) * 4 + 3] >= 128) { lab[p + 1] = next; queue[tail++] = p + 1; }
+      if (p >= w && !lab[p - w] && d[(p - w) * 4 + 3] >= 128) { lab[p - w] = next; queue[tail++] = p - w; }
+      if (p < n - w && !lab[p + w] && d[(p + w) * 4 + 3] >= 128) { lab[p + w] = next; queue[tail++] = p + w; }
+    }
+    sizes.push(size);
+  }
+  const big = Math.max(0, ...sizes), keep = new Uint8Array(n), tmp = new Uint8Array(n);
+  for (let p = 0; p < n; p++) if (lab[p] && sizes[lab[p]] >= big * 0.1) keep[p] = 1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 0; for (let k = Math.max(0, x - 3); k <= Math.min(w - 1, x + 3); k++) if (keep[y * w + k]) { v = 1; break; } tmp[y * w + x] = v; }
+  for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) { let v = 0; for (let k = Math.max(0, y - 3); k <= Math.min(h - 1, y + 3); k++) if (tmp[k * w + x]) { v = 1; break; } keep[y * w + x] = v; }
+  for (let p = 0; p < n; p++) if (!keep[p]) d[p * 4 + 3] = 0;
+  c.putImageData(im, 0, 0);
+  return d;
+}
 async function stPhoto(file) {
   const token = ++st.token;
   st.photo = null; st.outline = null; $("st-dl").disabled = false; stRedraw();
@@ -4594,7 +4620,7 @@ async function stPhoto(file) {
     try {
       const mod = await import(ST_RM_URL), remove = mod.removeBackground || mod.default;
       const blob = await new Promise(ok => src.toBlob(ok, "image/png"));
-      const out = await remove(blob, { model: "isnet_quint8", output: { format: "image/png" },
+      const out = await remove(blob, { output: { format: "image/png" },
         progress: (key, cur, tot) => { if (token === st.token && tot && /fetch/.test(key)) stMsg("Downloading the model… " + Math.round(cur / tot * 100) + "%"); } });
       if (token !== st.token) return;
       const ob = await createImageBitmap(out); cut = document.createElement("canvas"); cut.width = ob.width; cut.height = ob.height; cut.getContext("2d").drawImage(ob, 0, 0); ob.close && ob.close();
@@ -4604,7 +4630,7 @@ async function stPhoto(file) {
     }
   }
   if (token !== st.token) return;
-  const d = cut.getContext("2d").getImageData(0, 0, cut.width, cut.height).data; let x0 = cut.width, y0 = cut.height, x1 = -1, y1 = -1;
+  const d = stRefine(cut); let x0 = cut.width, y0 = cut.height, x1 = -1, y1 = -1;
   for (let yy = 0; yy < cut.height; yy++) for (let xx = 0; xx < cut.width; xx++) if (d[(yy * cut.width + xx) * 4 + 3] > 40) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
   if (x1 < 0) { $("st-dl").disabled = false; stMsg("No person was found in that photo. Try another one."); return; }
   const t = document.createElement("canvas"); t.width = x1 - x0 + 1; t.height = y1 - y0 + 1; t.getContext("2d").drawImage(cut, -x0, -y0);
