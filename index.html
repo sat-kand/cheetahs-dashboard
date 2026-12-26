@@ -396,6 +396,16 @@ h1 { font-size: 1.55rem; line-height: 1.1; }
 .hc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .hc-btn { font: inherit; font-size: 0.92rem; font-weight: 700; padding: 8px 18px; border: 1px solid #d9a50f; border-radius: 6px; background: var(--gold); color: var(--brand); cursor: pointer; align-self: flex-start; }
 .hc-btn:disabled { opacity: 0.65; cursor: progress; }
+.st-wrap { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.st-form { display: flex; flex-direction: column; gap: 6px; }
+.st-form label { font-weight: 700; font-size: 0.9rem; margin-top: 6px; }
+.st-form input[type=text], .st-form input[type=file] { width: 100%; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.st-form input[type=range] { width: 100%; accent-color: var(--brand); }
+.st-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.st-form .hc-actions { margin-top: 10px; }
+#st-canvas { display: block; width: 100%; max-width: 640px; height: auto; aspect-ratio: 1; border-radius: 8px; background: #452403; justify-self: center; }
+@media (max-width: 760px) { .st-wrap { grid-template-columns: minmax(0, 1fr); } #st-canvas { order: -1; position: sticky; top: var(--st-top, 0px); z-index: 2; width: min(100%, 40vh); box-shadow: 0 6px 14px rgba(0,0,0,0.25); } }
+
 #panel-milestones .toolbar .actions { margin-left: auto; }
 #panel-milestones .summary { background: none; border: 0; padding: 0; font-size: 0.88rem; color: var(--muted); text-wrap: pretty; }
 #panel-milestones .summary strong { color: var(--ink); }
@@ -437,6 +447,7 @@ h1 { font-size: 1.55rem; line-height: 1.1; }
       <button type="button" class="tab" role="tab" id="tab-audit" data-tab="audit" aria-controls="panel-audit" aria-selected="false">Scorecard audit</button>
       <button type="button" class="tab" role="tab" id="tab-records" data-tab="records" aria-controls="panel-records" aria-selected="false">Records</button>
       <button type="button" class="tab" role="tab" id="tab-comp" data-tab="comp" aria-controls="panel-comp" aria-selected="false">Holiday comp</button>
+      <button type="button" class="tab" role="tab" id="tab-stat" data-tab="stat" aria-controls="panel-stat" aria-selected="false">Statistician</button>
     </div>
   </nav>
 </header>
@@ -625,6 +636,29 @@ h1 { font-size: 1.55rem; line-height: 1.1; }
       <h2 id="h-hc">Junior holiday comp</h2>
       <div class="summary" id="hc-summary"></div>
       <div id="hc-body" class="block"></div>
+    </section>
+  </div>
+
+  <div class="panel" id="panel-stat" role="tabpanel" aria-labelledby="tab-stat" hidden>
+    <section class="block" aria-labelledby="h-st">
+      <h2 id="h-st">Milestone post</h2>
+      <div class="st-wrap">
+        <form class="st-form" id="st-form" autocomplete="off" onsubmit="return false">
+          <label for="st-photo">Player photo</label>
+          <input type="file" id="st-photo" accept="image/*">
+          <p class="hc-hint">The background is removed on your device. Nothing is uploaded or saved.</p>
+          <label for="st-name">Player name</label>
+          <input type="text" id="st-name" value="Jaibir Singh Dalal" maxlength="60">
+          <label for="st-ms">Milestone</label>
+          <input type="text" id="st-ms" value="1000 Runs" maxlength="24">
+          <label for="st-z">Photo size</label>
+          <input type="range" id="st-z" min="25" max="225" value="100">
+          <div class="st-pair"><div><label for="st-x">Left / right</label><input type="range" id="st-x" min="-550" max="550" value="0"></div><div><label for="st-y">Up / down</label><input type="range" id="st-y" min="-990" max="1400" value="0"></div></div>
+          <div class="hc-actions"><button type="button" class="hc-btn" id="st-dl">Download PNG</button><button type="button" class="copy" id="st-reset">Reset photo position</button></div>
+          <p class="hc-hint" id="st-msg" role="status" aria-live="polite"></p>
+        </form>
+        <canvas id="st-canvas" width="1254" height="1254" aria-label="Milestone post preview"></canvas>
+      </div>
     </section>
   </div>
 
@@ -4451,12 +4485,158 @@ async function hcLoad(fromUnlock) {
   renderHC();
 }
 $("hc-refresh").addEventListener("click", () => hcLoad(false));
+/* ---- Statistician: milestone post (1,254 x 1,254 PNG) ----
+   Drawn on a canvas over statistician/bg.webp, which already holds the "Milestone" script, the leopard and the stadium.
+   The player photo has its background removed in the browser (imgly, on the user's own device, no server and no cost),
+   then is trimmed to the person and placed bottom-right. Nothing is uploaded or saved. Everything here loads only when
+   the tab is first opened, so the other tabs stay as fast as before. */
+const ST_GOLD = "#ffcb05", ST_MILK = "#fff4df";
+const ST_RM_URL = "https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm";
+const ST_DIGITS = {
+  "1": "M0 38 L46 0 H88 V238 H117 V288 H0 V238 H32 V72 L0 99Z",
+  "0": "M0 30L30 0H101L131 30V258L101 288H30L0 258Z M50 48V240L53 243H78L81 240V48L78 45H53Z",
+  "2": "M0 30L30 0H101L131 30V131L51 215V241H131V288H0V194L80 111V48L77 45H54L51 48V90H0Z",
+  "3": "M0 30L30 0H101L131 30V119L109 142L131 164V258L101 288H30L0 258V202H51V240L54 243H77L80 240V170L76 166H37V120H76L80 116V48L77 45H54L51 48V85H0Z",
+  "4": "M0 164L61 0H124V165H142V211H124V288H74V211H0Z M43 165H74V70Z",
+  "5": "M0 0H130V46H50V108H102L131 137V258L101 288H30L0 258V206H51V240L54 243H77L80 240V156L77 153H0Z",
+  "6": "M0 30L30 0H101L131 30V83H81V48L78 45H54L51 48V110H102L131 139V258L101 288H30L0 258Z M51 155V240L54 243H78L81 240V158L78 155Z",
+  "7": "M0 0H132V46L62 288H8L79 47H0Z",
+  "8": "M0 30L30 0H101L131 30V119L109 142L131 164V258L101 288H30L0 258V164L22 142L0 119Z M50 48V116L54 120H77L81 116V48L78 45H53Z M50 170V240L53 243H78L81 240V170L77 166H54Z",
+  "9": "M131 258L101 288H30L0 258V205H50V240L53 243H77L80 240V178H29L0 149V30L30 0H101L131 30Z M80 133V48L77 45H53L50 48V130L53 133Z",
+  ",": "M0 234H38V288L17 317H7L15 288H0Z",
+  "+": "M0 124H49V74H90V124H139V165H90V215H49V165H0Z"
+};
+const st = { assets: null, photo: null, outline: null, token: 0, raf: 0, wired: false };
+function stImg(url) { return new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(im); im.onerror = bad; im.src = url; }); }
+function stFont(name, url) { return new FontFace(name, "url(" + url + ")").load().then(f => { document.fonts.add(f); }); }
+function stLoadAssets() {
+  if (!st.assets) st.assets = Promise.all([stImg("statistician/bg.webp"), stImg("statistician/finchos.png"), stImg("logo.png"),
+    stFont("TeamCond", "statistician/TeamCond.woff2"), stFont("TeamSans", "statistician/TeamSans.woff2")])
+    .then(([bg, sponsor, crest]) => ({ bg, sponsor, crest })).catch(e => { st.assets = null; throw e; });
+  return st.assets;
+}
+/* Stretch a line of text to exactly w x h (the template's own look: condensed, slightly slanted, with a thick edge). */
+function stWord(c, txt, font, x, y, w, h, col, weight, track, slant) {
+  if (!txt) return;
+  track = track || 0; slant = slant || 0;
+  c.save(); c.font = "200px " + font; c.textBaseline = "alphabetic"; c.lineJoin = "round"; c.lineWidth = weight; c.fillStyle = c.strokeStyle = col;
+  let ax = 0;
+  const chars = [...txt].map(t => { const m = c.measureText(t), v = { t, x: ax, m }; ax += m.width + track; return v; }), last = chars[chars.length - 1];
+  const left = -chars[0].m.actualBoundingBoxLeft, right = last.x + last.m.actualBoundingBoxRight;
+  const asc = Math.max(...chars.map(a => a.m.actualBoundingBoxAscent)), des = Math.max(...chars.map(a => a.m.actualBoundingBoxDescent));
+  c.translate(x + slant * h, y); c.transform(1, 0, -slant, 1, 0, 0); c.scale((w - slant * h) / (right - left + weight), h / (asc + des + weight)); c.translate(-left + weight / 2, asc + weight / 2);
+  for (const r of chars) { if (weight) c.strokeText(r.t, r.x, 0); c.fillText(r.t, r.x, 0); }
+  c.restore();
+}
+function stNumber(c, num) {
+  if (!num) return;
+  const widths = [...num].map(t => ({ "1": 117, ",": 38, "4": 142, "7": 132, "+": 139 }[t] || 131)), width = widths.reduce((a, b) => a + b + 10, -10), w = Math.min(583, width * 1.62 + 30);
+  c.save(); c.translate(340 - w / 2 + 29, 386); c.transform((w - 29) / width, 0, -0.1, 0.965, 0, 0); c.fillStyle = ST_GOLD;
+  [...num].forEach((t, i) => {
+    const shape = new Path2D(ST_DIGITS[t]);
+    c.fill(shape, "evenodd"); c.save(); c.clip(shape, "evenodd"); c.fillStyle = "#431c08";
+    let seed = 78 + i * 151; const rand = () => ((seed = seed * 16807 % 2147483647) / 2147483647);
+    for (let j = 0; j < 2100; j++) { const s = 0.35 + Math.pow(rand(), 5) * 1.65; c.globalAlpha = 0.09 + rand() * 0.39; c.fillRect(rand() * 140, rand() * 310, s, s * 0.71); }
+    c.restore(); c.translate(widths[i] + 10, 0);
+  });
+  c.restore();
+}
+function stFit(c, img, x, y, w, h) { const s = Math.min(w / img.width, h / img.height); c.drawImage(img, x + (w - s * img.width) / 2, y + (h - s * img.height) / 2, img.width * s, img.height * s); }
+function stValues() {
+  const words = $("st-name").value.trim().replace(/\s+/g, " ").toUpperCase().split(" ").filter(Boolean).slice(0, 6);
+  const last = (words.pop() || "").slice(0, 25), first = words.join(" ").slice(0, 30);
+  const m = $("st-ms").value.trim().match(/^(\d[\d,]*)\s*(\+?)\s*(.*)$/);
+  const digits = m ? m[1].replace(/\D/g, "").slice(0, 6).replace(/^0+(?=\d)/, "") : "";
+  const num = digits ? digits.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (m[2] ? "+" : "") : "";
+  const unit = (m ? m[3] : $("st-ms").value.trim()).toUpperCase().slice(0, 16);
+  return { first, last, num, unit, z: +$("st-z").value / 100, x: +$("st-x").value, y: +$("st-y").value };
+}
+function stDraw(a, v) {
+  const cv = $("st-canvas"), c = cv.getContext("2d");
+  c.setTransform(cv.width / 1254, 0, 0, cv.height / 1254, 0, 0); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+  c.drawImage(a.bg, 0, 0, 1254, 1254);
+  if (st.photo) {
+    const p = st.photo, k = Math.min(660 / p.width, 1160 / p.height) * v.z, dw = p.width * k, dh = p.height * k, dx = 953 - dw / 2 + v.x, dy = 1254 - dh + v.y;
+    for (let i = 0; i < 16; i++) { const an = i * Math.PI / 8; c.drawImage(st.outline, dx + Math.cos(an) * 4, dy + Math.sin(an) * 4, dw, dh); }
+    c.drawImage(p, dx, dy, dw, dh);
+  }
+  c.fillStyle = "#fff"; c.fillRect(54, 34, 379, 115); stFit(c, a.sponsor, 61, 39, 365, 105);
+  stFit(c, a.crest, 46, 1015, 195, 192);
+  c.fillStyle = ST_GOLD; c.fillRect(270, 1026, 3, 170);
+  stNumber(c, v.num);
+  if (v.unit) {
+    const ww = Math.min(498, Math.max(202, 83 * v.unit.length)), x = 340 - ww / 2;
+    stWord(c, v.unit, "TeamSans", x, 698, ww, 65, ST_MILK, 10, 23, 0.17);
+    if (x > 105) { c.fillStyle = ST_MILK; c.fillRect(62, 728, x - 88, 4); c.fillRect(680 - x + 26, 728, x - 88, 4); }
+  }
+  const nw = Math.min(400, Math.max(285, v.last.length * 68, v.first.length * 27));
+  if (v.first) stWord(c, v.first, "TeamCond", 308, 1030, Math.min(nw, v.first.length * 39), 47, ST_MILK, 3, 6);
+  if (v.last) stWord(c, v.last, "TeamCond", 307, v.first ? 1090 : 1054, Math.min(nw, v.last.length * 91), v.first ? Math.min(108, Math.max(68, 900 / v.last.length)) : 126, ST_GOLD, 7, 0);
+}
+function stRedraw() {
+  if (st.raf) return;
+  st.raf = requestAnimationFrame(() => { st.raf = 0; stLoadAssets().then(a => stDraw(a, stValues())).catch(() => { $("st-msg").textContent = "Couldn't load the poster files. Check your connection and refresh."; }); });
+}
+function stMsg(t) { $("st-msg").textContent = t; }
+/* The photo is shrunk first (the model works at 1,024 px anyway, so this only saves time), cut out, then trimmed to the person. */
+async function stPhoto(file) {
+  const token = ++st.token;
+  st.photo = null; st.outline = null; $("st-dl").disabled = false; stRedraw();
+  let bmp;
+  try { bmp = await createImageBitmap(file); } catch (e) { stMsg("That file couldn't be read. Choose a JPG, PNG or WebP photo."); return; }
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+  const src = document.createElement("canvas"); src.width = w; src.height = h; src.getContext("2d").drawImage(bmp, 0, 0, w, h); bmp.close && bmp.close();
+  const px = src.getContext("2d").getImageData(0, 0, w, h).data; let clear = 0;
+  for (let i = 3; i < px.length; i += 4 * 97) if (px[i] < 32) clear++;
+  let cut = src;
+  if (clear < 5) {
+    $("st-dl").disabled = true; stMsg("Removing the background. The first photo downloads the model (about 40 MB), so it takes longer.");
+    try {
+      const mod = await import(ST_RM_URL), remove = mod.removeBackground || mod.default;
+      const blob = await new Promise(ok => src.toBlob(ok, "image/png"));
+      const out = await remove(blob, { model: "isnet_quint8", output: { format: "image/png" },
+        progress: (key, cur, tot) => { if (token === st.token && tot && /fetch/.test(key)) stMsg("Downloading the model… " + Math.round(cur / tot * 100) + "%"); } });
+      if (token !== st.token) return;
+      const ob = await createImageBitmap(out); cut = document.createElement("canvas"); cut.width = ob.width; cut.height = ob.height; cut.getContext("2d").drawImage(ob, 0, 0); ob.close && ob.close();
+    } catch (e) {
+      if (token !== st.token) return;
+      $("st-dl").disabled = false; stMsg("Couldn't remove the background (it needs an internet connection the first time). Try again, or upload a photo that is already a transparent PNG."); return;
+    }
+  }
+  if (token !== st.token) return;
+  const d = cut.getContext("2d").getImageData(0, 0, cut.width, cut.height).data; let x0 = cut.width, y0 = cut.height, x1 = -1, y1 = -1;
+  for (let yy = 0; yy < cut.height; yy++) for (let xx = 0; xx < cut.width; xx++) if (d[(yy * cut.width + xx) * 4 + 3] > 40) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+  if (x1 < 0) { $("st-dl").disabled = false; stMsg("No person was found in that photo. Try another one."); return; }
+  const t = document.createElement("canvas"); t.width = x1 - x0 + 1; t.height = y1 - y0 + 1; t.getContext("2d").drawImage(cut, -x0, -y0);
+  const o = document.createElement("canvas"); o.width = t.width; o.height = t.height; const g = o.getContext("2d"); g.drawImage(t, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = "#ffcf43"; g.fillRect(0, 0, o.width, o.height);
+  st.photo = t; st.outline = o; $("st-z").value = 100; $("st-x").value = 0; $("st-y").value = 0; $("st-dl").disabled = false; stMsg("");
+  stRedraw();
+}
+function stInit() {
+  if (!st.wired) {
+    st.wired = true;
+    const pin = () => { const h = document.querySelector(".masthead"); if (h) $("st-canvas").style.setProperty("--st-top", h.offsetHeight + 6 + "px"); };
+    pin(); addEventListener("resize", pin);
+    for (const id of ["st-name", "st-ms", "st-z", "st-x", "st-y"]) $(id).addEventListener("input", stRedraw);
+    $("st-photo").addEventListener("change", e => { const f = e.target.files[0]; if (f) stPhoto(f); });
+    $("st-reset").addEventListener("click", () => { $("st-z").value = 100; $("st-x").value = 0; $("st-y").value = 0; stRedraw(); });
+    $("st-dl").addEventListener("click", async () => {
+      const a = await stLoadAssets(); stDraw(a, stValues());
+      $("st-canvas").toBlob(blob => {
+        if (!blob) return; const v = stValues(), el = document.createElement("a");
+        el.download = ("Cheetahs-" + (v.last || "player") + "-" + v.num + "-" + v.unit).replace(/[^a-zA-Z0-9-]/g, "") + ".png"; el.href = URL.createObjectURL(blob);
+        document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(el.href), 60000);
+      }, "image/png");
+    });
+  }
+  stRedraw();
+}
 function showTab(name, updateHash) {
   for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.tab === name));
   const on = document.querySelector('.tab[data-tab="' + name + '"]'), bar = document.querySelector(".tabs");
   if (on && bar) { const l = on.offsetLeft - bar.offsetLeft, r = l + on.offsetWidth; if (l < bar.scrollLeft || r > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = l - 16; }
-  for (const n of ["milestones", "xii", "hl", "audit", "scores", "jscores", "records", "comp"]) $("panel-" + n).hidden = name !== n;
-  if (updateHash) history.replaceState(null, "", name === "xii" ? "#club-xii" : name === "hl" ? "#highlights" : name === "audit" ? "#audit" : name === "scores" ? "#scores" : name === "jscores" ? "#junior-scores" : name === "milestones" ? "#milestones" : name === "records" ? "#records" : name === "comp" ? "#holiday-comp" : location.pathname + location.search);
+  for (const n of ["milestones", "xii", "hl", "audit", "scores", "jscores", "records", "comp", "stat"]) $("panel-" + n).hidden = name !== n;
+  if (updateHash) history.replaceState(null, "", name === "xii" ? "#club-xii" : name === "hl" ? "#highlights" : name === "audit" ? "#audit" : name === "scores" ? "#scores" : name === "jscores" ? "#junior-scores" : name === "milestones" ? "#milestones" : name === "records" ? "#records" : name === "comp" ? "#holiday-comp" : name === "stat" ? "#statistician" : location.pathname + location.search);
   if (name === "xii") { if (xii.state === "idle") return loadXII(); }
   else if (name === "hl") { if (hl.state === "idle") return loadHL(); }
   else if (name === "audit") { if (auditViews[auditView].state === "idle") return loadAudit(); }
@@ -4465,6 +4645,7 @@ function showTab(name, updateHash) {
   else if (name === "records") { if (recViews[recView].state === "idle") return loadRecords(); }
   else if (name === "milestones" && !milestonesLoaded) { milestonesLoaded = true; refresh(); }
   else if (name === "comp") { if (hc.state === "idle") return hcLoad(false); }
+  else if (name === "stat") stInit();
 }
 document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => showTab(t.dataset.tab, true)));
 document.querySelector(".tabs").addEventListener("keydown", e => {
@@ -4534,7 +4715,7 @@ async function preloadTabs() {
   ];
   for (const step of steps) { try { await step(); } catch (e) { /* a tab that fails shows its own error when opened */ } }
 }
-Promise.resolve(showTab(location.hash === "#club-xii" ? "xii" : location.hash === "#highlights" ? "hl" : location.hash === "#audit" ? "audit" : location.hash === "#scores" ? "scores" : location.hash === "#junior-scores" ? "jscores" : location.hash === "#milestones" ? "milestones" : location.hash === "#records" ? "records" : location.hash === "#holiday-comp" ? "comp" : "scores", false)).catch(() => {}).finally(() => setTimeout(preloadTabs, 200));
+Promise.resolve(showTab(location.hash === "#club-xii" ? "xii" : location.hash === "#highlights" ? "hl" : location.hash === "#audit" ? "audit" : location.hash === "#scores" ? "scores" : location.hash === "#junior-scores" ? "jscores" : location.hash === "#milestones" ? "milestones" : location.hash === "#records" ? "records" : location.hash === "#holiday-comp" ? "comp" : location.hash === "#statistician" ? "stat" : "scores", false)).catch(() => {}).finally(() => setTimeout(preloadTabs, 200));
 </script>
 </body>
 </html>
